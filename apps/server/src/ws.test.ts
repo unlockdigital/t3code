@@ -1,5 +1,4 @@
 import * as PrivateHelpers from "./privacy/PrivateHelpers.ts";
-import * as N2itionContext from "./n2ition/N2itionContext.ts";
 import * as ProviderBilling from "./provider/ProviderBilling.ts";
 import * as AccountRouting from "./provider/AccountRoutingService.ts";
 
@@ -826,7 +825,6 @@ const layerUnusedConfigRpcServices = Layer.mergeAll(
   Layer.mock(ServerEnvironment.ServerEnvironmentIdentity)({
     getEnvironmentId: Effect.succeed(EnvironmentId.make("test-environment")),
   }),
-  Layer.mock(N2itionContext.N2itionContext)({}),
   Layer.mock(DocumentText.DocumentText)({}),
   Layer.mock(ServerSecretStore.ServerSecretStore)({}),
   Layer.mock(SecretCheck.SecretCheck)({}),

@@ -4,7 +4,7 @@ import { selectAgentAutoTargets } from "./agentPermissions";
 
 it("changes the agent first and only its direct app-owned subagents in this environment", () => {
   const environmentId = EnvironmentId.make("local");
-  const threadId = ThreadId.make("teddy");
+  const threadId = ThreadId.make("coordinator");
   const parent = {
     id: threadId,
     environmentId,

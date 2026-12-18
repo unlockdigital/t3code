@@ -1,7 +1,3 @@
-import { N2itionConnectionError } from "@t3tools/contracts/n2itionConnection";
-import * as Schema from "effect/Schema";
-import * as Option from "effect/Option";
-import * as N2itionGrantStore from "../n2ition/N2itionGrantStore.ts";
 import { ProviderInstanceId, ThreadId } from "@t3tools/contracts";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
@@ -16,8 +12,6 @@ import * as NetAddress from "effect/net/NetAddress";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as McpInvocationContext from "./McpInvocationContext.ts";
 import * as McpProviderSession from "@t3tools/provider-core/server/mcpSession";
-
-const isN2itionConnectionError = Schema.is(N2itionConnectionError);
 
 export interface McpCredentialRequest {
   readonly threadId: ThreadId;
@@ -98,7 +92,6 @@ const makeWithOptions = Effect.fn("McpSessionRegistry.make")(function* (
 ) {
   const random = yield* SecureRandom.SecureRandom;
   const digest = yield* Digest.Digest;
-  const n2itionGrants = yield* Effect.serviceOption(N2itionGrantStore.N2itionGrantStore);
   const environment = yield* ServerEnvironment.ServerEnvironment;
   const environmentId = yield* environment.getEnvironmentId;
   const httpServer = yield* HttpServer.HttpServer;
@@ -132,26 +125,6 @@ const makeWithOptions = Effect.fn("McpSessionRegistry.make")(function* (
       const rawToken = yield* random.randomBytes(32).pipe(Effect.map(tokenFromBytes), Effect.orDie);
       const tokenHash = yield* hashToken(rawToken);
       const browserToolsAvailable = request.browserToolsAvailable ?? true;
-      const n2itionGrantEpoch = yield* Effect.gen(function* () {
-        if (Option.isNone(n2itionGrants)) return undefined;
-        const grant = yield* n2itionGrants.value.read;
-        if (
-          !grant ||
-          grant.environmentId !== environmentId ||
-          grant.threadId !== request.threadId ||
-          grant.providerInstanceId !== request.providerInstanceId
-        )
-          return undefined;
-        yield* Effect.try({
-          try: () => N2itionGrantStore.validateGrant(grant, issuedAlive.wallMs),
-          catch: (cause) =>
-            isN2itionConnectionError(cause)
-              ? cause
-              : new N2itionConnectionError({ reason: "invalid_data" }),
-        });
-        yield* n2itionGrants.value.checkRouteFiles(grant);
-        return grant.epoch;
-      }).pipe(Effect.orElseSucceed(() => undefined));
       const scope: McpInvocationContext.McpThreadInvocationScope = {
         environmentId,
         requestNamespace: providerSessionId,
@@ -167,12 +140,8 @@ const makeWithOptions = Effect.fn("McpSessionRegistry.make")(function* (
           "worktree",
           "pull-requests",
           "issues",
-          ...[
-            ...(request.capabilities ?? (browserToolsAvailable ? (["preview"] as const) : [])),
-          ].filter((capability) => capability !== "n2ition-read"),
-          ...(n2itionGrantEpoch === undefined ? [] : ["n2ition-read" as const]),
+          ...(request.capabilities ?? (browserToolsAvailable ? (["preview"] as const) : [])),
         ]),
-        ...(n2itionGrantEpoch === undefined ? {} : { n2itionGrantEpoch }),
         issuedAt: issuedAlive.wallMs,
       };
       yield* SynchronizedRef.update(state, ({ records }) => {

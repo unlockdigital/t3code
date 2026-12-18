@@ -1,4 +1,3 @@
-import * as N2itionGrantStore from "../n2ition/N2itionGrantStore.ts";
 import { AgentScope } from "@t3tools/shared/AgentScope";
 import * as KeyedLock from "@t3tools/shared/KeyedLock";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
@@ -452,7 +451,6 @@ export const layerWithOptions = (
       const mcpSessionRegistry = yield* McpSessionRegistry.McpSessionRegistry;
       const mcpSessions = yield* McpProviderSessions.McpProviderSessions;
       /** Unreadable settings must preserve explicit browser-access opt-outs. */
-      const n2itionGrants = yield* Effect.serviceOption(N2itionGrantStore.N2itionGrantStore);
       const serverSettings = yield* Effect.serviceOption(ServerSettings.ServerSettingsService);
       const projects = yield* ProjectStore.ProjectStoreV2;
       const eventSink = yield* EventSink.EventSinkV2;
@@ -627,15 +625,6 @@ export const layerWithOptions = (
                       }),
                   ),
                 );
-                const grant = Option.isSome(n2itionGrants)
-                  ? yield* n2itionGrants.value.read.pipe(Effect.orElseSucceed(() => null))
-                  : null;
-                const expectedN2itionEpoch =
-                  grant?.mode === "active" &&
-                  grant.threadId === threadId &&
-                  grant.providerInstanceId === providerInstanceId
-                    ? grant.epoch
-                    : undefined;
                 const existing = yield* mcpSessions.read(threadId);
                 if (existing !== undefined) {
                   // Reserve before async validation so release cannot revoke between validation and reservation.
@@ -658,8 +647,7 @@ export const layerWithOptions = (
                     resolved.capabilities.has("preview") === browserToolsAvailable &&
                     resolved.capabilities.has("device") === deviceToolsAvailable &&
                     // Refresh credentials when the thread's delegation ownership changes.
-                    (resolved.thread.subagent === true) === subagent &&
-                    resolved.n2itionGrantEpoch === expectedN2itionEpoch
+                    (resolved.thread.subagent === true) === subagent
                   ) {
                     return { mcpCredentialId: existing.providerSessionId, issued: false };
                   }

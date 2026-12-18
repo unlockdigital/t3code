@@ -1,5 +1,4 @@
 import * as PrivateHelpers from "./privacy/PrivateHelpers.ts";
-import * as N2itionContext from "./n2ition/N2itionContext.ts";
 import * as ProviderBilling from "./provider/ProviderBilling.ts";
 import type * as ProjectFaviconResolver from "./project/ProjectFaviconResolver.ts";
 import type * as ServerSecretStore from "./auth/ServerSecretStore.ts";
@@ -730,10 +729,6 @@ const PROVIDER_STATUS_DEBOUNCE_MS = 200;
 // Middleware added later wraps middleware added earlier, so instrumentation wraps authorization.
 const ServerWsRpcGroup = WsRpcGroup.middleware(RpcInstrumentation);
 const CoreWsRpcGroup = ServerWsRpcGroup.omit(
-  WS_METHODS.n2itionStatus,
-  WS_METHODS.n2itionControl,
-  WS_METHODS.n2itionRefresh,
-  WS_METHODS.n2itionReconnect,
   WS_METHODS.projectsGetBrief,
   WS_METHODS.projectsGenerateBrief,
   WS_METHODS.projectsClearBrief,
@@ -3717,52 +3712,6 @@ export const layerWsRpc = (
             (service) =>
               ({ projectId, contextFile }) =>
                 service.configure(projectId, contextFile),
-          ),
-        ),
-        ServerWsRpcGroup.toLayerHandler(
-          WS_METHODS.n2itionStatus,
-          Effect.map(N2itionContext.N2itionContext, (service) => () => service.status),
-        ),
-        ServerWsRpcGroup.toLayerHandler(
-          WS_METHODS.projectsGenerateBrief,
-          Effect.map(
-            ProjectBriefService.ProjectBriefService,
-            (service) =>
-              ({ projectId }) =>
-                service.generate(projectId),
-          ),
-        ),
-        ServerWsRpcGroup.toLayerHandler(
-          WS_METHODS.projectsClearBrief,
-          Effect.map(
-            ProjectBriefService.ProjectBriefService,
-            (service) =>
-              ({ projectId }) =>
-                service.clear(projectId),
-          ),
-        ),
-        ServerWsRpcGroup.toLayerHandler(
-          WS_METHODS.projectsConfigureBrief,
-          Effect.map(
-            ProjectBriefService.ProjectBriefService,
-            (service) =>
-              ({ projectId, contextFile }) =>
-                service.configure(projectId, contextFile),
-          ),
-        ),
-        ServerWsRpcGroup.toLayerHandler(
-          WS_METHODS.n2itionControl,
-          Effect.map(N2itionContext.N2itionContext, (service) => (input) => service.control(input)),
-        ),
-        ServerWsRpcGroup.toLayerHandler(
-          WS_METHODS.n2itionRefresh,
-          Effect.map(N2itionContext.N2itionContext, (service) => () => service.refresh),
-        ),
-        ServerWsRpcGroup.toLayerHandler(
-          WS_METHODS.n2itionReconnect,
-          Effect.map(
-            N2itionContext.N2itionContext,
-            (service) => (input) => service.reconnect(input),
           ),
         ),
       ),
