@@ -20,7 +20,7 @@ const latestRun = {
   completedAt: "2026-10-24T10:05:00Z",
 };
 
-describe("Teddy status", () => {
+describe("Personal agent status", () => {
   it("prioritizes approvals and questions over ongoing work", () => {
     expect(resolveAgentStatus(makeThreadFixture({ runtime })).label).toBe("Working");
     expect(

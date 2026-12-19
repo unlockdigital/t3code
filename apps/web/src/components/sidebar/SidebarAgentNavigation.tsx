@@ -6,7 +6,7 @@ import { createAgentShortcutActions } from "./agentShortcut";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { Link, useLocation } from "@tanstack/react-router";
-import { PencilIcon } from "lucide-react";
+import { BotIcon, PencilIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import {
@@ -38,27 +38,6 @@ import { Input } from "../ui/input";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { SidebarMenu, SidebarMenuButton, SidebarMenuItem, useSidebar } from "../ui/sidebar";
 
-function TeddyIcon() {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.7"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <circle cx="5" cy="6" r="3" />
-      <circle cx="19" cy="6" r="3" />
-      <rect x="3" y="6" width="18" height="15" rx="6" fill="var(--color-sidebar)" />
-      <path d="M12 6V3m-1-1h2" />
-      <rect x="6.5" y="10" width="11" height="5" rx="2" />
-      <path d="M9 12.5h.01M15 12.5h.01M10 18h4" />
-    </svg>
-  );
-}
-
 export function SidebarAgentNavigation() {
   const gt = useGT();
   const shortcut = useClientSettings((settings) => settings.agentShortcut ?? null);
@@ -73,7 +52,7 @@ export function SidebarAgentNavigation() {
     actions.syncShortcut(shortcut);
   }, [actions, shortcut]);
   const active = shortcut !== null && isThreadRoutePathname(pathname, shortcut);
-  const name = shortcut?.name ?? "Teddy";
+  const name = shortcut?.name ?? gt("Personal agent");
 
   return (
     <>
@@ -94,9 +73,9 @@ export function SidebarAgentNavigation() {
                 onClick={shortcut ? undefined : () => setOpen(true)}
                 disabled={!hydrated}
                 isActive={active}
-                title={shortcut ? gt("Open {name}", { name }) : gt("Choose Teddy’s conversation")}
+                title={shortcut ? gt("Open {name}", { name }) : gt("Choose a conversation")}
               >
-                <TeddyIcon />
+                <BotIcon />
                 <span className="min-w-0 flex-1 truncate">{name}</span>
                 {shortcut && <AgentStatus threadRef={shortcut} />}
               </SidebarMenuButton>
@@ -151,7 +130,7 @@ function AgentShortcutEditor({
   });
   const threads = useQuietThreadShells();
   const environments = useEnvironmentIdentities();
-  const [name, setName] = useState(shortcut?.name ?? "Teddy");
+  const [name, setName] = useState(shortcut?.name ?? gt("Personal agent"));
   const [selected, setSelected] = useState(shortcut ? scopedThreadKey(shortcut) : "");
   const [query, setQuery] = useState("");
   const [error, setError] = useState<string | null>(null);

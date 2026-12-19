@@ -9,12 +9,6 @@ import { TextGenerationError } from "./git.ts";
 import { ProjectId, ThreadId } from "./baseSchemas.ts";
 import { ProjectBriefState, ProjectBriefError } from "./project.ts";
 import {
-  N2itionStatus,
-  N2itionControlInput,
-  N2itionReconnectInput,
-  N2itionConnectionError,
-} from "./n2itionConnection.ts";
-import {
   ProviderConnectTinfoilBillingInput,
   ProviderConfigureClaudeBillingInput,
   ProviderBillingError,
@@ -592,10 +586,6 @@ export const WS_METHODS = {
   serverSetApprovalCoordinator: "server.setApprovalCoordinator",
   serverGetSettings: "server.getSettings",
   accountRoutingPreview: "accountRouting.preview",
-  n2itionStatus: "n2ition.status",
-  n2itionControl: "n2ition.control",
-  n2itionRefresh: "n2ition.refresh",
-  n2itionReconnect: "n2ition.reconnect",
   serverReclaimDatabaseSpace: "server.reclaimDatabaseSpace",
   peerLinksList: "peerLinks.list",
   peerLinksLink: "peerLinks.link",
@@ -975,27 +965,6 @@ const WsPrivacyDecideHelperRpc = Rpc.make(WS_METHODS.privacyDecideHelper, {
   success: PrivateHelperPacket,
   error: Schema.Union([PrivateHelperError, EnvironmentAuthorizationError]),
 });
-const WsN2itionStatusRpc = Rpc.make(WS_METHODS.n2itionStatus, {
-  payload: Schema.Struct({}),
-  success: N2itionStatus,
-  error: Schema.Union([N2itionConnectionError, EnvironmentAuthorizationError]),
-});
-const WsN2itionControlRpc = Rpc.make(WS_METHODS.n2itionControl, {
-  payload: N2itionControlInput,
-  success: N2itionStatus,
-  error: Schema.Union([N2itionConnectionError, EnvironmentAuthorizationError]),
-});
-const WsN2itionRefreshRpc = Rpc.make(WS_METHODS.n2itionRefresh, {
-  payload: Schema.Struct({}),
-  success: N2itionStatus,
-  error: Schema.Union([N2itionConnectionError, EnvironmentAuthorizationError]),
-});
-const WsN2itionReconnectRpc = Rpc.make(WS_METHODS.n2itionReconnect, {
-  payload: N2itionReconnectInput,
-  success: N2itionStatus,
-  error: Schema.Union([N2itionConnectionError, EnvironmentAuthorizationError]),
-});
-
 const WsServerGetSettingsRpc = Rpc.make(WS_METHODS.serverGetSettings, {
   payload: Schema.Struct({}),
   success: ServerSettings,
@@ -2463,10 +2432,6 @@ export const WsRpcGroup = RpcGroup.make(
   WsServerGetDatabaseStorageRpc,
   WsPrivacyGetHelperStateRpc,
   WsPrivacyDecideHelperRpc,
-  WsN2itionStatusRpc,
-  WsN2itionControlRpc,
-  WsN2itionRefreshRpc,
-  WsN2itionReconnectRpc,
   WsServerGetSettingsRpc,
   WsAccountRoutingPreviewRpc,
   WsServerReclaimDatabaseSpaceRpc,

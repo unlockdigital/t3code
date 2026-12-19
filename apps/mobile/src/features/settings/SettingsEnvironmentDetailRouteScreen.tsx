@@ -1,5 +1,4 @@
 import { UpstreamUpdatesSection } from "./UpstreamUpdatesSection";
-import { N2itionConnectionSection } from "./components/N2itionConnectionSection";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { serverUpdateFailureText } from "@t3tools/client-runtime/state/server";
 import { T, useGT, useMessages, Var } from "gt-react-native";
@@ -345,7 +344,6 @@ function EnvironmentDetail({ environmentId }: { readonly environmentId: Environm
                 {config.environment.capabilities.upstreamUpdates === true && (
                   <UpstreamUpdatesSection key={environmentId} environmentId={environmentId} />
                 )}
-                <N2itionConnectionSection key={environmentId} environmentId={environmentId} />
                 <SettingsSection title={gt("Providers")}>
                   <SettingsActionRow
                     icon="arrow.clockwise"
