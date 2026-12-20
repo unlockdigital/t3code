@@ -14,7 +14,9 @@ The upstream base is [pingdotgg/t3code v0.1.11](https://github.com/pingdotgg/t3c
 
 ## Preparing updates
 
-Open **Settings → Upstream Updates** to inspect official release notes and published security advisories. The panel can prepare a separate Git worktree combining a release with the custom commits. Review conflicts and test that candidate before integration. Preparation preserves the running application.
+Open **Settings → Upstream Updates** to inspect official release notes and published security advisories. Select **Check upstream** to compare the official stable release with the base bundled into a packaged app. The server keeps these results until it restarts. Install fork updates manually from **Unlock Digital releases**.
+
+When the server runs from a verified fork checkout, the panel can prepare a separate Git worktree combining a release with the custom commits. Review conflicts and test that candidate before integration. Preparation preserves the running application.
 
 Public advisory checks cover the sources queried. Dependabot alerts require authorized repository access. Assess findings against the deployed Node, Electron, provider, and browser runtimes as well as source dependencies.
 
