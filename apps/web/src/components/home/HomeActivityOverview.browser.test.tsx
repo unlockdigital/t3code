@@ -1,6 +1,8 @@
 import { expect, it, vi } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
 import {
+  DEFAULT_SERVER_SETTINGS,
+  type ServerSettings,
   EnvironmentId,
   ProviderDriverKind,
   ProviderInstanceId,
@@ -8,64 +10,73 @@ import {
   ThreadId,
   type ServerProvider,
 } from "@t3tools/contracts";
-import { DEFAULT_UNIFIED_SETTINGS, type UnifiedSettings } from "@t3tools/contracts/settings";
-import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+import { RegistryProvider } from "@effect/atom-react";
+import { Atom } from "effect/reactivity";
+import { serverEnvironment } from "../../state/server";
+import { environmentProjects } from "../../state/projects";
+import { useSyncExternalStore } from "react";
+import { scopeProjectRef, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { act, render, fakeTimers } from "../../../test/render";
 import { makeThreadFixture } from "../../test-fixtures";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import { useComposerDraftStore } from "../../composerDraftStore";
 
-const state = vi.hoisted(() => ({
+import { HomeActivityOverview } from "./HomeActivityOverview";
+
+const state = {
   threads: [] as EnvironmentThreadShell[],
   listeners: new Set<() => void>(),
   projects: [] as never[],
   visits: {},
   environments: [{ environmentId: "local", label: "This Mac", connection: { phase: "connected" } }],
   providers: new Map<EnvironmentId, readonly ServerProvider[]>(),
-  settings: null as UnifiedSettings | null,
+  settings: DEFAULT_SERVER_SETTINGS as ServerSettings,
   show: vi.fn(),
-}));
-vi.mock("../../state/entities", async () => {
-  const { useSyncExternalStore } = await import("react");
-  return {
-    useThreadShells: () =>
-      useSyncExternalStore(
-        (listener) => {
-          state.listeners.add(listener);
-          return () => {
-            state.listeners.delete(listener);
-          };
-        },
-        () => state.threads,
-      ),
-    useProjects: () => state.projects,
-    useProject: () => null,
-    useAllEnvironmentShellsBootstrapped: () => true,
-  };
-});
-vi.mock("../../state/environments", () => ({
-  useEnvironments: () => ({ environments: state.environments }),
-  useEnvironmentProviders: () => state.providers,
-}));
-vi.mock("../../uiStateStore", () => ({
-  legacyProjectCwdPreferenceKey: (cwd: string) => `legacy-project-cwd:${cwd}`,
-  useUiStateStore: () => state.visits,
-}));
-vi.mock("../../hooks/useSettings", () => ({
-  useEnvironmentSettings: () => state.settings ?? DEFAULT_UNIFIED_SETTINGS,
-}));
-vi.mock("../../hooks/useThreadActionMenu", () => ({
-  useThreadActionMenu: () => ({ openMenu: state.show, closeMenu: () => {} }),
-}));
-vi.mock("./HomeThreadRenameDialog", () => ({ HomeThreadRenameDialog: () => null }));
-vi.mock("./HomeCreateActions", () => ({ HomeCreateActions: () => null }));
-import { HomeActivity } from "./HomeActivityOverview";
+};
+
+function HomeActivity() {
+  const threads = useSyncExternalStore(
+    (listener) => {
+      state.listeners.add(listener);
+      return () => {
+        state.listeners.delete(listener);
+      };
+    },
+    () => state.threads,
+  );
+  return (
+    <RegistryProvider
+      initialValues={threads.flatMap((thread) => [
+        Atom.initialValue(
+          serverEnvironment.settingsValueAtom(thread.environmentId),
+          state.settings,
+          { skipInitialRun: true },
+        ),
+        Atom.initialValue(
+          environmentProjects.projectAtom(scopeProjectRef(thread.environmentId, thread.projectId)),
+          null,
+          { skipInitialRun: true },
+        ),
+      ])}
+    >
+      <HomeActivityOverview
+        threads={threads}
+        projects={state.projects}
+        environments={state.environments}
+        providers={state.providers}
+        bootstrapped
+        localVisits={state.visits}
+        menu={{ openMenu: state.show, closeMenu: () => {} }}
+      />
+    </RegistryProvider>
+  );
+}
 
 function setup() {
   state.listeners.clear();
   state.show.mockReset();
   state.providers.clear();
-  state.settings = null;
+  state.settings = DEFAULT_SERVER_SETTINGS;
   useComposerDraftStore.setState({ draftsByThreadKey: {} });
   const runId = RunId.make("run");
   const working = makeThreadFixture({
@@ -235,7 +246,7 @@ it("follows the main thread's model picker through local model and provider chan
   const secondary = ProviderInstanceId.make("opencode-home-secondary");
   const driver = ProviderDriverKind.make("opencode");
   state.settings = {
-    ...DEFAULT_UNIFIED_SETTINGS,
+    ...DEFAULT_SERVER_SETTINGS,
     providerInstances: {
       [primary]: { driver, enabled: true, config: {} },
       [secondary]: { driver, enabled: true, config: {} },

@@ -32,11 +32,19 @@ export const make = Effect.gen(function* () {
                 ...(variant === undefined ? {} : { variant: Model.VariantID.make(variant) }),
               }),
             })
-            .pipe(Effect.mapError(() => new PrivateHelperError({ reason: "execution-failed" })));
+            .pipe(
+              Effect.tapError(() =>
+                Effect.logDebug("PrivateHelperError", { reason: "execution-failed" }),
+              ),
+              Effect.mapError(() => new PrivateHelperError({ reason: "execution-failed" })),
+            );
         }),
       )
       .pipe(
         Effect.timeout("3 minutes"),
+        Effect.tapError(() =>
+          Effect.logDebug("PrivateHelperError", { reason: "execution-failed" }),
+        ),
         Effect.mapError(() => new PrivateHelperError({ reason: "execution-failed" })),
       );
   });

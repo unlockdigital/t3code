@@ -82,17 +82,11 @@ function createThreadContextCopyAction({
               : m(msg("Conversation copied as Markdown")),
           description: snapshot.unavailableAttachmentCount
             ? m(
-                msg(
-                  "{attachmentCount} attached files shared on the source computer. {unavailableCount} unavailable; details are in the transcript.",
-                ),
-                {
-                  attachmentCount: snapshot.attachmentCount,
-                  unavailableCount: snapshot.unavailableAttachmentCount,
-                },
+                msg`${{ attachmentCount: snapshot.attachmentCount }} attached files shared on the source computer. ${{ unavailableCount: snapshot.unavailableAttachmentCount }} unavailable. Details are in the transcript.`,
               )
-            : m(msg("{attachmentCount} attached files shared on the source computer."), {
-                attachmentCount: snapshot.attachmentCount,
-              }),
+            : m(
+                msg`${{ attachmentCount: snapshot.attachmentCount }} attached files shared on the source computer.`,
+              ),
           actionProps: {
             children: m(msg("Delete shared copy")),
             onClick: () => {

@@ -71,9 +71,6 @@ const resolveInstance = (
     ),
   );
 
-// Review guides investigate the checkout read-only; the other drivers reject that request.
-const INVESTIGATING_DRIVERS = new Set(["codex", "claudeAgent"]);
-
 /** @public */
 export const make = Effect.gen(function* () {
   const registry = yield* ProviderInstanceRegistry.ProviderInstanceRegistry;
@@ -101,7 +98,7 @@ export const make = Effect.gen(function* () {
       ...(input.projectId == null ? {} : { projectId: input.projectId }),
       ...(input.threadId === undefined ? {} : { threadId: input.threadId }),
     };
-    const route = yield* routing
+    let route = yield* routing
       .backgroundModel({ ...context, modelSelection: input.modelSelection })
       .pipe(
         Effect.mapError(
@@ -137,25 +134,30 @@ export const make = Effect.gen(function* () {
         Effect.map((result) => ({ ...result, modelSelection: selection })),
       );
     const textGenerator = yield* textGenerators.runner(selection.instanceId);
-    // A review guide reaches a text generator only through a fallback; it needs an agent instead.
-    const textGeneratorId = selection.instanceId;
-    const textGeneratorCannotRun =
-      textGenerator !== undefined && operation === "generateReviewGuide";
-    if (textGenerator !== undefined && !textGeneratorCannotRun) {
+    const rejectedId = selection.instanceId;
+    if (textGenerator !== undefined && operation !== "generateReviewGuide") {
       return yield* invokeSelected(
         TextGenerationOperations.fromRunner("TextGenerator", textGenerator),
       );
     }
-    const snapshots = yield* registry.listInstances.pipe(
-      Effect.flatMap((instances) =>
-        Effect.forEach(instances, (instance) => instance.snapshot.getSnapshot),
-      ),
-    );
+    const instances = yield* registry.listInstances;
+    const snapshots = yield* Effect.forEach(instances, (instance) => instance.snapshot.getSnapshot);
+    const investigates = (instanceId: string) =>
+      instances.some(
+        (instance) => instance.instanceId === instanceId && instance.investigatesCheckout === true,
+      );
     const now = DateTime.toEpochMillis(yield* DateTime.now);
     const selected = snapshots.find((provider) => provider.instanceId === selection.instanceId);
+    const selectedDisabled = selected?.enabled === false;
+    // A review guide reaches a text generator or non-investigating agent only through a fallback.
+    const cannotInvestigate =
+      operation === "generateReviewGuide" &&
+      (textGenerator !== undefined ||
+        (selected !== undefined && !investigates(selected.instanceId)));
     // Only a failed probe counts: a pending one is also not installed yet.
     const unusable =
-      textGeneratorCannotRun ||
+      cannotInvestigate ||
+      selectedDisabled ||
       (selected?.enabled === true &&
         (!isProviderTextGenerationCapable(selected) ||
           selected.models.find((model) => model.slug === selection.model)
@@ -177,40 +179,54 @@ export const make = Effect.gen(function* () {
             }),
         ),
       );
-      const fallback = fallbackTextGenerationModelSelection(
-        settings.providerInstances,
-        (instanceId, driver, model) => {
-          const provider = snapshots.find((candidate) => candidate.instanceId === instanceId);
-          return (
-            instanceId !== selection.instanceId &&
-            provider?.enabled === true &&
-            resolveProjectProviderInstanceEnabled(settings, projectId ?? null, instanceId) &&
-            provider.installed &&
-            provider.auth.status !== "unauthenticated" &&
-            provider.status !== "error" &&
-            isProviderAvailable(provider) &&
-            isProviderTextGenerationCapable(provider) &&
-            (operation !== "generateReviewGuide" || INVESTIGATING_DRIVERS.has(driver)) &&
-            !exhaustedUsageWindow(provider, now, model)
-          );
-        },
-        { defaultModelSelection: settings.defaultModelSelection },
-      );
+      const rejected = selection;
+      const fallbackWhere = (sameInstance: boolean) =>
+        fallbackTextGenerationModelSelection(
+          settings.providerInstances,
+          (instanceId, _driver, model) => {
+            const provider = snapshots.find((candidate) => candidate.instanceId === instanceId);
+            return (
+              (sameInstance ? model !== rejected.model : instanceId !== rejected.instanceId) &&
+              provider?.enabled === true &&
+              resolveProjectProviderInstanceEnabled(settings, projectId ?? null, instanceId) &&
+              provider.installed &&
+              provider.auth.status !== "unauthenticated" &&
+              provider.status !== "error" &&
+              isProviderAvailable(provider) &&
+              isProviderTextGenerationCapable(provider) &&
+              provider.models.find((candidate) => candidate.slug === model)
+                ?.supportsTextGeneration !== false &&
+              (operation !== "generateReviewGuide" || investigates(instanceId)) &&
+              !exhaustedUsageWindow(provider, now, model)
+            );
+          },
+          { defaultModelSelection: settings.defaultModelSelection },
+        );
+      // Another instance first; the rejected instance's other models only when none qualifies.
+      const fallback = fallbackWhere(false) ?? fallbackWhere(true);
       if (fallback !== null) {
-        selection = (yield* routing
+        route = yield* routing
           .backgroundModel({ ...context, modelSelection: fallback })
           .pipe(
             Effect.mapError(
               (cause) => new TextGenerationError({ operation, detail: cause.message, cause }),
             ),
-          )).modelSelection;
+          );
+        selection = route.modelSelection;
       }
     }
-    if (textGeneratorCannotRun && selection.instanceId === textGeneratorId) {
+    if (cannotInvestigate && selection.instanceId === rejectedId) {
       return yield* new TextGenerationError({
         operation,
         detail:
           "Review guides need a coding agent that can read the checkout. None is ready. Pick Codex or Claude as the review guide model in Settings → Source control & issues.",
+      });
+    }
+    if (selectedDisabled && selection.instanceId === selected.instanceId) {
+      return yield* new TextGenerationError({
+        operation,
+        detail:
+          "No text generation provider is available. Enable a provider that can generate text in Settings → Providers.",
       });
     }
     return yield* installationGate.execute(

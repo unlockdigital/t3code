@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off globalFetch:off -- Vite's fixture exercises real filesystem and HTTP behavior outside an Effect runtime.
+// oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-fetch -- Vite's fixture exercises real filesystem and HTTP behavior outside an Effect runtime.
 import * as NodeFSP from "node:fs/promises";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";

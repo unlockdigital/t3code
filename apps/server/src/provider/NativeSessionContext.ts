@@ -24,6 +24,11 @@ export class NativeSessionContextError extends Schema.TaggedError<NativeSessionC
   }
 }
 
+export const ClaudeSessionMessages = Context.Reference<typeof getSessionMessages>(
+  "t3/provider/NativeSessionContext/ClaudeSessionMessages",
+  { defaultValue: () => getSessionMessages },
+);
+
 export class NativeSessionContext extends Context.Service<
   NativeSessionContext,
   {
@@ -77,8 +82,9 @@ const make = Effect.gen(function* () {
           detail:
             "Pass a Claude session UUID or claude:<session-id>. Use /status in Claude Code to find its session ID, or /export to copy its transcript.",
         });
+      const readMessages = yield* ClaudeSessionMessages;
       const messages = yield* Effect.tryPromise({
-        try: () => getSessionMessages(id),
+        try: () => readMessages(id),
         catch: (cause) =>
           new NativeSessionContextError({
             detail: `Could not read Claude session ${id}. Check CLAUDE_CONFIG_DIR or use /export in Claude Code.`,

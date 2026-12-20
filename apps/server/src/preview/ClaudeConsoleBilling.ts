@@ -1,4 +1,4 @@
-// @effect-diagnostics globalFetch:off - fetch executes inside Chromium using its existing session cookies.
+// oxlint-disable effecttsgo/global-fetch -- fetch executes inside Chromium using its existing session cookies.
 import { ClaudeConsoleBillingConnection, ClaudeConsoleBillingReadError } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
 import type { BrowserContext } from "playwright-core";

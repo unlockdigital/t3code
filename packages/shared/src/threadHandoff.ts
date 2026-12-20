@@ -1,7 +1,7 @@
 import { EnvironmentId, ThreadId, type OrchestrationV2ThreadTranscript } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 
-import { formatThreadLink, threadLinkHref } from "./threadLinks.ts";
+import { formatThreadLink, THREAD_LINK_PROTOCOL, threadLinkHref } from "./threadLinks.ts";
 
 export interface ConversationContext {
   readonly title: string;
@@ -21,6 +21,10 @@ export interface ConversationContext {
     }>;
   }>;
 }
+
+// Private snapshots keep raw local references even when the Markdown link builder would use a hosted URL.
+const localReference = (environmentId: EnvironmentId, threadId: ThreadId) =>
+  `${THREAD_LINK_PROTOCOL}://v2/${environmentId}/${threadId}`;
 
 const oneLine = (value: string) => value.replace(/[\r\n]+/g, " ");
 const codeSpan = (value: string) => {
@@ -47,10 +51,10 @@ export function formatThreadHandoff(input: {
     environmentId: EnvironmentId.make(input.environmentId),
     threadId: ThreadId.make(input.threadId),
   };
-  const reference = threadLinkHref(source);
+  const reference = localReference(source.environmentId, source.threadId);
   return [
-    /[\s()[\]<>`\\]/.test(reference)
-      ? `${oneLine(input.title)}\nSource thread: ${codeSpan(reference)}`
+    reference !== threadLinkHref(source) || /[\s()[\]<>`\\]/.test(reference)
+      ? `${codeSpan(input.title)}\nSource thread: ${codeSpan(reference)}`
       : formatThreadLink(source, input.title),
     `Source environment: ${codeSpan(input.environmentId)}`,
     "",
@@ -101,7 +105,7 @@ export function threadTranscriptContext(
 ): ConversationContext {
   return {
     title: transcript.title,
-    reference: threadLinkHref({ environmentId, threadId: transcript.threadId }),
+    reference: localReference(environmentId, transcript.threadId),
     environmentId,
     updatedAt: DateTime.formatIso(transcript.updatedAt),
     entries: transcript.items.flatMap<ConversationContext["entries"][number]>(({ item }) => {

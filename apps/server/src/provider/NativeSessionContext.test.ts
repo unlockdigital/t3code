@@ -1,14 +1,11 @@
 import { assert, it } from "@effect/vitest";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import { getSessionMessages } from "@anthropic-ai/claude-agent-sdk";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
-import { vi } from "vite-plus/test";
 import * as NativeSessionContext from "./NativeSessionContext.ts";
 
-vi.mock("@anthropic-ai/claude-agent-sdk", () => ({ getSessionMessages: vi.fn() }));
 const id = "01994b5a-1234-7000-8000-123456789abc";
 const meta = { type: "session_meta", payload: { id, cwd: "/workspace" } };
 const message = (role: string, text: string) => ({
@@ -110,39 +107,43 @@ it.effect("uses CODEX_HOME and rejects a file naming a different session", () =>
 
 it.effect("reads Claude conversation text through its read-only history API", () =>
   Effect.gen(function* () {
-    vi.mocked(getSessionMessages).mockResolvedValue([
-      {
-        type: "user",
-        uuid: "u1",
-        session_id: id,
-        parent_tool_use_id: null,
-        parent_agent_id: null,
-        message: { content: "Question" },
-      },
-      {
-        type: "assistant",
-        uuid: "a1",
-        session_id: id,
-        parent_tool_use_id: null,
-        parent_agent_id: null,
-        message: {
-          content: [
-            { type: "thinking", thinking: "private" },
-            { type: "text", text: "Answer" },
-            { type: "tool_use", name: "Bash", input: {} },
-          ],
+    const history = Layer.succeed(NativeSessionContext.ClaudeSessionMessages, (sessionId) => {
+      assert.equal(sessionId, id);
+      return Promise.resolve([
+        {
+          type: "user",
+          uuid: "u1",
+          session_id: id,
+          parent_tool_use_id: null,
+          parent_agent_id: null,
+          message: { content: "Question" },
         },
-      },
-    ]);
-    const context = yield* (yield* NativeSessionContext.NativeSessionContext).read({
-      provider: "claude",
-      reference: `claude:${id}`,
+        {
+          type: "assistant",
+          uuid: "a1",
+          session_id: id,
+          parent_tool_use_id: null,
+          parent_agent_id: null,
+          message: {
+            content: [
+              { type: "thinking", thinking: "private" },
+              { type: "text", text: "Answer" },
+              { type: "tool_use", name: "Bash", input: {} },
+            ],
+          },
+        },
+      ]);
     });
+    const context = yield* (yield* NativeSessionContext.NativeSessionContext)
+      .read({
+        provider: "claude",
+        reference: `claude:${id}`,
+      })
+      .pipe(Effect.provide(history));
     assert.deepStrictEqual(context.entries, [
       { role: "user", text: "Question" },
       { role: "assistant", text: "Answer" },
     ]);
-    assert.deepStrictEqual(vi.mocked(getSessionMessages).mock.lastCall, [id]);
   }).pipe(Effect.provide(testLayer)),
 );
 

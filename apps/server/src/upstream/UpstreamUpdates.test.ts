@@ -1,5 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off
-// Local Git fixtures exercise actual merges and worktree removal without network or app state.
+// oxlint-disable effecttsgo/node-builtin-import -- Local Git fixtures exercise actual merges and worktree removal without network or app state.
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFSP from "node:fs/promises";
 import * as NodeOS from "node:os";
@@ -440,6 +439,84 @@ it.live("resolves candidate path stably when read from a linked worktree", () =>
       const read = yield* worktreeService.execute({ action: "read" });
       expect(read.candidates[0]?.id).toBe(candidate.id);
       expect(read.candidates[0]?.status).toBe("clean");
+    }),
+  ),
+);
+
+it.effect(
+  "checks releases and advisories from packaged desktop without touching the home checkout",
+  () =>
+    Effect.gen(function* () {
+      const requests: string[] = [];
+      const gitCalls: string[][] = [];
+      const host = Layer.succeed(UpstreamUpdates.UpstreamHost, {
+        git: async (_cwd, args) => {
+          gitCalls.push(args);
+          throw new Error("Git unavailable");
+        },
+        github: async (path) => {
+          requests.push(path);
+          if (requests.length > 2) throw new Error("offline");
+          return path.endsWith("/releases/latest") ? release("v99.0.0") : [];
+        },
+      });
+      const config = yield* ServerConfig.ServerConfig.pipe(
+        Effect.provide(ServerConfig.layerTest(NodeOS.homedir(), { prefix: "upstream-packaged-" })),
+      );
+      const service = yield* UpstreamUpdates.UpstreamUpdates.pipe(
+        Effect.provide(
+          UpstreamUpdates.layerWithHost.pipe(
+            Layer.provide(host),
+            Layer.provide(ServerConfig.layer({ ...config, mode: "desktop" })),
+          ),
+        ),
+      );
+      const initial = yield* service.execute({ action: "read" });
+      expect(initial.readOnly).toBe(true);
+      expect(initial.checkedAt).toBeNull();
+      expect(requests).toEqual([]);
+      const status = yield* service.execute({ action: "refresh" });
+      expect(requests).toEqual([
+        "repos/pingdotgg/t3code/releases/latest",
+        "repos/pingdotgg/t3code/security-advisories?per_page=100",
+      ]);
+      expect(status.updateAvailable).toBe(true);
+      expect(status.latest?.tag).toBe("v99.0.0");
+      expect(status.security.checkedAt).not.toBeNull();
+      expect(yield* service.execute({ action: "read" })).toEqual(status);
+      const stale = yield* service.execute({ action: "refresh" });
+      expect(stale.latest).toEqual(status.latest);
+      expect(stale.releaseError).not.toBeNull();
+      expect(stale.security.error).not.toBeNull();
+      for (const action of ["prepare", "cleanup"] as const) {
+        expect((yield* service.execute({ action }).pipe(Effect.flip)).stage).toBe("checkout");
+      }
+      expect(requests).toHaveLength(4);
+      expect(gitCalls).toEqual([]);
+    }).pipe(Effect.provide(NodeServices.layer)),
+);
+
+it.live("uses the bundled base when a standalone server starts outside a Git checkout", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const { directory, host, calls } = yield* fixture();
+      const service = yield* UpstreamUpdates.UpstreamUpdates.pipe(
+        Effect.provide(
+          UpstreamUpdates.layerWithHost.pipe(
+            Layer.provide(host),
+            Layer.provide(
+              ServerConfig.layerTest(directory, NodePath.join(directory, "standalone")),
+            ),
+            Layer.provide(NodeServices.layer),
+          ),
+        ),
+      );
+      const status = yield* service.execute({ action: "refresh" });
+      expect(status.readOnly).toBe(true);
+      expect(status.latest?.tag).toBe("v0.1.3");
+      expect(status.updateAvailable).toBe(false);
+      expect(status.candidates).toEqual([]);
+      expect(calls).toEqual([["rev-parse", "--show-toplevel"]]);
     }),
   ),
 );

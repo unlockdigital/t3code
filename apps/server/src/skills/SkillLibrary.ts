@@ -32,6 +32,7 @@ const catalogText = (entries: ReadonlyArray<typeof Entry.Type>) =>
 export class SkillLibraryError extends Schema.TaggedError<SkillLibraryError>()(
   "SkillLibraryError",
   {
+    cause: Schema.optional(Schema.Defect()),
     reason: Schema.Literals([
       "configuration",
       "unknown_skill",
@@ -84,7 +85,7 @@ const make = Effect.gen(function* () {
   const readText = Effect.fn("SkillLibrary.readText")(function* (file: string, limit: number) {
     const stat = yield* fs
       .stat(file)
-      .pipe(Effect.mapError(() => new SkillLibraryError({ reason: "read" })));
+      .pipe(Effect.mapError((cause) => new SkillLibraryError({ reason: "read", cause })));
     if (stat.type !== "File") return yield* new SkillLibraryError({ reason: "path" });
     const bytes = yield* fs.stream(file, { bytesToRead: limit + 1 }).pipe(
       Stream.runFold(
@@ -96,7 +97,7 @@ const make = Effect.gen(function* () {
           return result;
         },
       ),
-      Effect.mapError(() => new SkillLibraryError({ reason: "read" })),
+      Effect.mapError((cause) => new SkillLibraryError({ reason: "read", cause })),
     );
     if (bytes.length > limit) return yield* new SkillLibraryError({ reason: "size" });
     return yield* Effect.try({
@@ -144,18 +145,18 @@ const make = Effect.gen(function* () {
       return yield* new SkillLibraryError({ reason: "manual_only" });
     const baseDirectory = yield* fs
       .realPath(path.dirname(entry.path))
-      .pipe(Effect.mapError(() => new SkillLibraryError({ reason: "read" })));
+      .pipe(Effect.mapError((cause) => new SkillLibraryError({ reason: "read", cause })));
     const resource = input.resource ?? "SKILL.md";
     if (path.isAbsolute(resource)) return yield* new SkillLibraryError({ reason: "path" });
     const target = yield* fs
       .realPath(path.resolve(baseDirectory, resource))
-      .pipe(Effect.mapError(() => new SkillLibraryError({ reason: "read" })));
+      .pipe(Effect.mapError((cause) => new SkillLibraryError({ reason: "read", cause })));
     const relative = path.relative(baseDirectory, target);
     if (relative === ".." || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative))
       return yield* new SkillLibraryError({ reason: "path" });
     const corePath = yield* fs
       .realPath(entry.path)
-      .pipe(Effect.mapError(() => new SkillLibraryError({ reason: "read" })));
+      .pipe(Effect.mapError((cause) => new SkillLibraryError({ reason: "read", cause })));
     if (path.dirname(corePath) !== baseDirectory)
       return yield* new SkillLibraryError({ reason: "path" });
     const core = yield* readText(corePath, 32_768);
@@ -173,7 +174,7 @@ const make = Effect.gen(function* () {
     const content = target === corePath ? core : yield* readText(target, 16_384);
     const digest = yield* crypto
       .digest(Digest.sha256, new TextEncoder().encode(content))
-      .pipe(Effect.mapError(() => new SkillLibraryError({ reason: "read" })));
+      .pipe(Effect.mapError((cause) => new SkillLibraryError({ reason: "read", cause })));
     const version = Array.from(digest, (byte) => byte.toString(16).padStart(2, "0")).join("");
     const unchanged = input.retainedVersion === version;
     return {

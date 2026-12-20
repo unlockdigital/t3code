@@ -249,6 +249,7 @@ const fixture = Effect.fn("ModelRouting.test.fixture")(function* (
     title: "Synthetic project",
     hasCustomTitle: false,
     workspaceRoot: cwd,
+    trackedFolders: [],
     defaultModelSelection: null,
     defaultThreadEnvMode: null,
     autoPull: false,
@@ -369,6 +370,7 @@ it.effect(
         });
         expect(brief.modelSelection).toEqual(privateSelection);
         const guide = yield* text.generateReviewGuide({
+          projectCwd: common.cwd,
           ...common,
           number: 1,
           title: "Synthetic",

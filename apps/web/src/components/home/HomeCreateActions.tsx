@@ -43,8 +43,8 @@ export function HomeCreateActions() {
     }).catch((error: unknown) => {
       toastManager.add({
         type: "error",
-        title: gt("Could not start a thread"),
-        description: error instanceof Error ? error.message : gt("Try creating the thread again."),
+        title: gt`Could not start a thread`,
+        description: error instanceof Error ? error.message : gt`Try creating the thread again.`,
       });
     });
   };
@@ -58,7 +58,7 @@ export function HomeCreateActions() {
               size="sm"
               disabled={projectGroups.length === 0}
               onClick={createThread}
-              aria-label={gt("New thread")}
+              aria-label={gt`New thread`}
             />
           }
         >
@@ -72,14 +72,12 @@ export function HomeCreateActions() {
         </TooltipTrigger>
         <TooltipPopup side="bottom">
           {projectGroups.length > 1
-            ? gt("Shift+click to use the current project{value1}", {
-                value1: localShortcut ? ` (${localShortcut})` : "",
-              })
+            ? gt`Shift+click to use the current project${{ value1: localShortcut ? ` (${localShortcut})` : "" }}`
             : projectGroups.length === 0
-              ? gt("Add a project to start a thread")
+              ? gt`Add a project to start a thread`
               : shortcut
-                ? gt("New thread ({shortcut})", { shortcut })
-                : gt("New thread")}
+                ? gt`New thread (${{ shortcut }})`
+                : gt`New thread`}
         </TooltipPopup>
       </Tooltip>
       <Button

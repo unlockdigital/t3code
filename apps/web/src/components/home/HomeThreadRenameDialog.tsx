@@ -16,20 +16,30 @@ import {
 import { Input } from "../ui/input";
 import { Button } from "../ui/button";
 
-export function HomeThreadRenameDialog({
-  thread,
-  onClose,
-}: {
+function useRenameThread() {
+  return useOrchestrationCommand(threadEnvironment.updateMetadata, { reportFailure: false });
+}
+
+interface RenameProps {
   readonly thread: EnvironmentThreadShell;
   readonly onClose: () => void;
-}) {
+}
+
+export function HomeThreadRenameDialog(props: RenameProps) {
+  const update = useRenameThread();
+  return <HomeThreadRenameForm {...props} update={update} />;
+}
+
+export function HomeThreadRenameForm({
+  thread,
+  onClose,
+  update,
+}: RenameProps & { readonly update: ReturnType<typeof useRenameThread> }) {
   const gt = useGT();
   const [title, setTitle] = useState(thread.title);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const update = useOrchestrationCommand(threadEnvironment.updateMetadata, {
-    reportFailure: false,
-  });
+
   return (
     <Dialog
       open
@@ -45,7 +55,7 @@ export function HomeThreadRenameDialog({
             if (pending) return;
             const trimmed = title.trim();
             if (!trimmed) {
-              setError(gt("Enter a thread title."));
+              setError(gt`Enter a thread title.`);
               return;
             }
             if (trimmed === thread.title) {
@@ -60,7 +70,7 @@ export function HomeThreadRenameDialog({
               setPending(false);
               if (result._tag === "Failure") {
                 const cause = squashAtomCommandFailure(result);
-                setError(cause instanceof Error ? cause.message : gt("Rename failed. Try again."));
+                setError(cause instanceof Error ? cause.message : gt`Rename failed. Try again.`);
               } else onClose();
             });
           }}
@@ -76,7 +86,7 @@ export function HomeThreadRenameDialog({
           <DialogPanel>
             <Input
               autoFocus
-              aria-label={gt("Thread title")}
+              aria-label={gt`Thread title`}
               value={title}
               disabled={pending}
               onChange={(event) => setTitle(event.target.value)}
@@ -92,7 +102,7 @@ export function HomeThreadRenameDialog({
               <T>Cancel</T>
             </Button>
             <Button type="submit" disabled={pending}>
-              {pending ? gt("Saving…") : gt("Save")}
+              {pending ? gt`Saving…` : gt`Save`}
             </Button>
           </DialogFooter>
         </form>

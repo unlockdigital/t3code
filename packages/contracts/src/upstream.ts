@@ -25,6 +25,7 @@ export const UpstreamStatus = Schema.Struct({
   fork: Schema.String,
   baseTag: Schema.String,
   baseCommit: Schema.String,
+  readOnly: Schema.optionalKey(Schema.Boolean),
   customCommits: Schema.Number,
   dirty: Schema.Boolean,
   latest: Schema.NullOr(Release),
@@ -57,7 +58,7 @@ export class UpstreamError extends Schema.TaggedError<UpstreamError>()("Upstream
     if (this.stage === "candidate-review")
       return "Candidate requires manual review. Cleanup is available for clean unused candidates.";
     if (this.stage === "checkout")
-      return "Run this environment from the fork source checkout to manage upstream updates. Packaged installs use their existing updater.";
+      return "Preparing or removing candidates requires a fork source checkout. You can still check upstream releases and advisories.";
     if (this.stage === "configuration")
       return "Set the official repository, fork, stable base tag and full base commit in docs/unlock-digital/upstream.json.";
     if (this.stage === "repository-identity")

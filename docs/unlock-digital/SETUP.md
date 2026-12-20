@@ -1,8 +1,8 @@
 # Public preview setup
 
-The source base is official [v0.1.9](https://github.com/pingdotgg/t3code/releases/tag/v0.1.9), commit `24e77473ecf41bc1f7142529c7911c1c1aae1d76`. Fork release tags include `unlock` and the preview date/sequence. Check the release manifest for the precise fork revision.
+The source base is official [v0.1.16](https://github.com/pingdotgg/t3code/releases/tag/v0.1.16), commit `64fe9a63cd58b36bf61ef950796c1a2f7fcfcbff`. Fork release tags include `unlock` and the preview date/sequence. Check the release manifest for the precise fork revision.
 
-For the Apple-silicon Mac package, follow [the installation guide](PORTABLE_TRIAL.md). For source development, use the pinned toolchain in the repository and [development instructions](../operations/development.md). Install frozen dependencies, use an isolated worktree, and keep test state separate from an existing installation.
+For the Apple-silicon Mac package, follow [the installation guide](PORTABLE_TRIAL.md). For source development, use the pinned toolchain in the repository and [development instructions](../operations/00_development.md). Install frozen dependencies, use an isolated worktree, and keep test state separate from an existing installation.
 
 Account credentials, project repositories, browser profiles, and conversation databases are configured locally by each user. They are outside the source distribution.
 

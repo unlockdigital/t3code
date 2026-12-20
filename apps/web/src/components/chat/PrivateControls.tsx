@@ -78,7 +78,7 @@ export function PrivateControls(props: {
   return (
     <>
       <ComposerControl
-        aria-label={gt("Private controls")}
+        aria-label={gt`Private controls`}
         onClick={() => {
           setOpen(true);
           void refresh();
@@ -86,7 +86,7 @@ export function PrivateControls(props: {
       >
         <ComposerControlIcon icon={LockKeyholeIcon} />
         <span data-composer-control-label>
-          {props.policy === "disabled" ? gt("Private") : gt("Private + helpers")}
+          {props.policy === "disabled" ? gt`Private` : gt`Private + helpers`}
         </span>
       </ComposerControl>
       <Dialog open={open} onOpenChange={setOpen}>
@@ -119,7 +119,7 @@ export function PrivateControls(props: {
               >
                 <SelectTrigger>
                   <SelectValue>
-                    {props.policy === "disabled" ? gt("Private only") : gt("Private + helpers")}
+                    {props.policy === "disabled" ? gt`Private only` : gt`Private + helpers`}
                   </SelectValue>
                 </SelectTrigger>
                 <SelectPopup>

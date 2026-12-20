@@ -43,25 +43,30 @@ const make = Effect.gen(function* () {
   ) {
     let threadContext = thread;
     if (threadContext === undefined && input.threadId !== undefined) {
-      const stored = yield* threads
-        .getThread(input.threadId)
-        .pipe(
-          Effect.mapError(() => new AccountRoutingPreviewError({ reason: "context-unavailable" })),
-        );
+      const stored = yield* threads.getThread(input.threadId).pipe(
+        Effect.tapError(() =>
+          Effect.logDebug("AccountRoutingPreviewError", { reason: "context-unavailable" }),
+        ),
+        Effect.mapError(() => new AccountRoutingPreviewError({ reason: "context-unavailable" })),
+      );
       if (stored.deletedAt !== null)
         return yield* new AccountRoutingPreviewError({ reason: "context-unavailable" });
       threadContext = stored;
     }
     if (threadContext !== undefined && threadContext.projectId !== input.projectId)
       return yield* new AccountRoutingPreviewError({ reason: "context-unavailable" });
-    const project = yield* projects
-      .get(input.projectId)
-      .pipe(
-        Effect.mapError(() => new AccountRoutingPreviewError({ reason: "context-unavailable" })),
-      );
+    const project = yield* projects.get(input.projectId).pipe(
+      Effect.tapError(() =>
+        Effect.logDebug("AccountRoutingPreviewError", { reason: "context-unavailable" }),
+      ),
+      Effect.mapError(() => new AccountRoutingPreviewError({ reason: "context-unavailable" })),
+    );
     if (Option.isNone(project))
       return yield* new AccountRoutingPreviewError({ reason: "context-unavailable" });
     const settings = yield* settingsService.getRoutingSettings.pipe(
+      Effect.tapError(() =>
+        Effect.logDebug("AccountRoutingPreviewError", { reason: "settings-unavailable" }),
+      ),
       Effect.mapError(() => new AccountRoutingPreviewError({ reason: "settings-unavailable" })),
     );
     const providers = yield* registry.getProviders;

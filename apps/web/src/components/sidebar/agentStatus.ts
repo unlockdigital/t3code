@@ -3,9 +3,9 @@ import { m, type MessageResolver } from "../../i18n/messages";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import {
   hasUnseenCompletion,
-  resolveSidebarThreadStatus,
-  resolveThreadLastVisitedAt,
-} from "../Sidebar.logic";
+  resolveThreadListStatus,
+} from "@t3tools/client-runtime/state/thread-status";
+import { resolveThreadLastVisitedAt } from "../Sidebar.logic";
 
 export function resolveAgentStatus(
   thread: EnvironmentThreadShell | null,
@@ -13,7 +13,7 @@ export function resolveAgentStatus(
   resolve: MessageResolver = m,
 ) {
   if (!thread) return { label: resolve(msg("Unavailable")), color: "text-muted-foreground" };
-  const status = resolveSidebarThreadStatus(thread);
+  const status = resolveThreadListStatus(thread);
   switch (status) {
     case "working":
       return { label: resolve(msg("Working")), color: "text-info" };

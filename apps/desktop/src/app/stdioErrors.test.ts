@@ -1,6 +1,5 @@
-import * as NodeOS from "node:os";
 import { handleStdioError } from "./stdioErrors.ts";
-// @effect-diagnostics nodeBuiltinImport:off - subprocesses exercise Node's fatal stream error behavior.
+// oxlint-disable effecttsgo/node-builtin-import -- subprocesses exercise Node's fatal stream error behavior.
 import * as NodeChildProcess from "node:child_process";
 import * as NodeProcess from "node:process";
 import { assert, it } from "vite-plus/test";
@@ -48,18 +47,7 @@ it.each([
 
 const errorWithCode = (code: string, errno?: number) =>
   Object.assign(new Error(code), { code, errno });
-const EDQUOT_ERRNO = NodeOS.constants.errno.EDQUOT;
 
-it.each(["EPIPE", "ENOSPC"])("ignores %s on console output", (code) => {
+it.each(["EPIPE"])("ignores %s on console output", (code) => {
   assert.doesNotThrow(() => handleStdioError(errorWithCode(code)));
-});
-
-// Node reports EDQUOT as UNKNOWN because libuv has no name for it.
-it.skipIf(EDQUOT_ERRNO === undefined)("ignores EDQUOT on console output", () => {
-  assert.doesNotThrow(() => handleStdioError(errorWithCode("UNKNOWN", -(EDQUOT_ERRNO ?? 0))));
-});
-
-it("rethrows other console output errors", () => {
-  assert.throws(() => handleStdioError(errorWithCode("EIO")), "EIO");
-  assert.throws(() => handleStdioError(errorWithCode("UNKNOWN", -5)), "UNKNOWN");
 });

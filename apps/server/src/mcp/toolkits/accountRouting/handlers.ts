@@ -31,6 +31,7 @@ export const layer = McpToolAccess.toLayer(AccountRoutingToolkit, {
       return yield* routing.preview(input, projection.thread).pipe(
         Effect.mapError(
           () =>
+            // oxlint-disable-next-line t3code/require-error-cause -- routing failures can contain account information outside the caller’s project
             new OrchestratorMcpFailure({
               code: "invalid_request",
               message: "Account routing preview is unavailable for this project.",

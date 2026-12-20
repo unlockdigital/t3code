@@ -20,15 +20,11 @@ export function UpstreamUpdatesSettings() {
         <UpstreamEnvironmentPanel key={environmentId} environmentId={environmentId} />
       ) : (
         <SettingsRow
-          title={gt("Upstream Updates")}
+          title={gt`Upstream Updates`}
           description={
             environmentId
-              ? gt(
-                  "This environment requires a server build with the source upstream service. Packaged app updates remain available through the existing updater.",
-                )
-              : gt(
-                  "Select one environment in the Settings filter to review its source releases and prepared candidates.",
-                )
+              ? gt`This environment needs a server build that supports upstream checks.`
+              : gt`Select one environment in the Settings filter to review its source releases and prepared candidates.`
           }
         />
       )}
@@ -46,6 +42,7 @@ function UpstreamEnvironmentPanel({ environmentId }: { readonly environmentId: E
   async function run(input: UpstreamRequest) {
     if (!allowed) return;
     setBusy(true);
+    setFailure(null);
     const result = await execute({ environmentId, input });
     setBusy(false);
     const error = result._tag === "Failure" ? squashAtomCommandFailure(result) : null;
@@ -69,10 +66,8 @@ function UpstreamEnvironmentPanel({ environmentId }: { readonly environmentId: E
   return (
     <div className="space-y-3">
       <SettingsRow
-        title={gt("Upstream Updates")}
-        description={gt(
-          "Review official stable releases and prepare a separate source candidate for the selected environment.",
-        )}
+        title={gt`Upstream Updates`}
+        description={gt`Compare this environment’s upstream base with the latest official stable release and review public security advisories.`}
         control={
           <Button
             size="sm"
@@ -80,7 +75,7 @@ function UpstreamEnvironmentPanel({ environmentId }: { readonly environmentId: E
             disabled={!allowed || busy}
             onClick={() => void run({ action: "refresh" })}
           >
-            {busy ? gt("Working…") : gt("Check upstream")}
+            {busy ? gt`Working…` : gt`Check upstream`}
           </Button>
         }
       />
@@ -93,19 +88,32 @@ function UpstreamEnvironmentPanel({ environmentId }: { readonly environmentId: E
         <div className="space-y-3 px-3 text-sm">
           <p>
             <T>Upstream release base:</T> {status.baseTag} ·{" "}
-            <code>{status.baseCommit.slice(0, 12)}</code> · {status.customCommits}{" "}
-            <T>commits ahead</T>
+            <code>{status.baseCommit.slice(0, 12)}</code>
+            {!status.readOnly && (
+              <>
+                {" "}
+                · {status.customCommits} <T>commits ahead</T>
+              </>
+            )}
           </p>
-          <p>
-            <T>Last successful release check:</T> {status.checkedAt ?? gt("Never")}
+          <p role="status">
+            <T>Last successful release check:</T> {status.checkedAt ?? gt`Never`}
           </p>
           {status.releaseError && <p role="alert">{status.releaseError}</p>}
           {status.latest && (
             <p>
               <a className="underline" href={status.latest.url} target="_blank" rel="noreferrer">
                 <T>Latest official stable:</T> {status.latest.tag} <T>· Release notes</T>
-              </a>{" "}
-              · {status.updateAvailable ? gt("Update available") : gt("Up to date")}
+              </a>
+              {!status.releaseError && (
+                <>
+                  {" "}
+                  ·{" "}
+                  {status.updateAvailable
+                    ? gt`Newer upstream release available`
+                    : gt`Upstream base is current`}
+                </>
+              )}
             </p>
           )}
           {status.dirty && (
@@ -116,35 +124,57 @@ function UpstreamEnvironmentPanel({ environmentId }: { readonly environmentId: E
               </T>
             </p>
           )}
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={
-              !allowed || busy || status.dirty || !status.updateAvailable || !!status.releaseError
-            }
-            onClick={() =>
-              void run({
-                action: "prepare",
-                ...(status.latest ? { selectedTag: status.latest.tag } : {}),
-              })
-            }
-          >
-            <T>Prepare update</T>
-          </Button>
-          <p>
-            <T>
-              Preparation creates a separate worktree and merges the official release with your
-              custom commits. Review, test, and integrate it manually. The current app keeps
-              running.
-            </T>
-          </p>
+          {status.readOnly ? (
+            <p>
+              <T>
+                Fork updates are installed manually. Prepare candidates from a fork source checkout.
+              </T>{" "}
+              <a
+                className="underline"
+                href={`https://github.com/${status.fork}/releases`}
+                target="_blank"
+                rel="noreferrer"
+              >
+                <T>Unlock Digital releases</T>
+              </a>
+            </p>
+          ) : (
+            <>
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={
+                  !allowed ||
+                  busy ||
+                  status.dirty ||
+                  !status.updateAvailable ||
+                  !!status.releaseError
+                }
+                onClick={() =>
+                  void run({
+                    action: "prepare",
+                    ...(status.latest ? { selectedTag: status.latest.tag } : {}),
+                  })
+                }
+              >
+                <T>Prepare update</T>
+              </Button>
+              <p>
+                <T>
+                  Preparation creates a separate worktree and merges the official release with your
+                  custom commits. Review, test, and integrate it manually. The current app keeps
+                  running.
+                </T>
+              </p>
+            </>
+          )}
           <details>
             <summary>
               <T>Security and release evidence</T>
             </summary>
             <div className="space-y-2 py-2">
               <p>
-                <T>Public advisories checked:</T> {status.security.checkedAt ?? gt("Never")}
+                <T>Public advisories checked:</T> {status.security.checkedAt ?? gt`Never`}
               </p>
               {status.security.error ? (
                 <p role="alert">{status.security.error}</p>
@@ -191,15 +221,10 @@ function UpstreamEnvironmentPanel({ environmentId }: { readonly environmentId: E
                   available fixes; deployed-runtime applicability requires separate assessment.
                 </T>
               </p>
-              <p>
-                <T>
-                  The existing daily release/security watch continues on its configured schedule.
-                </T>
-              </p>
               {status.latest && (
                 <>
                   <p>
-                    <T>Security mentions in official</T> {status.latest.tag} notes:
+                    <T>Security mentions in the official release notes for</T> {status.latest.tag}
                   </p>
                   {status.latest.securityNotes.length === 0 ? (
                     <p>
@@ -222,43 +247,45 @@ function UpstreamEnvironmentPanel({ environmentId }: { readonly environmentId: E
               )}
             </div>
           </details>
-          <details open={status.candidates.length > 0}>
-            <summary>
-              <T>Prepared candidates (</T>
-              {status.candidates.length})
-            </summary>
-            <Button
-              size="sm"
-              variant="ghost"
-              disabled={busy || !allowed}
-              onClick={() => void run({ action: "read" })}
-            >
-              <T>Reload candidates</T>
-            </Button>
-            {status.candidates.map((candidate) => (
-              <div key={candidate.id} className="space-y-1 border-t py-3">
-                <p>
-                  {candidate.tag} · {candidate.status} <T>· Awaiting verification</T>
-                </p>
-                <p className="break-all">{candidate.path}</p>
-                <p className="break-all">{candidate.branch}</p>
-                <p>
-                  <T>
-                    Conflicts and local edits stay in the candidate for manual review. Clean up
-                    removes an unchanged worktree and keeps its branch for recovery.
-                  </T>
-                </p>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={busy || !allowed || candidate.status !== "clean"}
-                  onClick={() => void run({ action: "cleanup", candidateId: candidate.id })}
-                >
-                  <T>Clean up unused candidate</T>
-                </Button>
-              </div>
-            ))}
-          </details>
+          {!status.readOnly && (
+            <details open={status.candidates.length > 0}>
+              <summary>
+                <T>Prepared candidates (</T>
+                {status.candidates.length})
+              </summary>
+              <Button
+                size="sm"
+                variant="ghost"
+                disabled={busy || !allowed}
+                onClick={() => void run({ action: "read" })}
+              >
+                <T>Reload candidates</T>
+              </Button>
+              {status.candidates.map((candidate) => (
+                <div key={candidate.id} className="space-y-1 border-t py-3">
+                  <p>
+                    {candidate.tag} · {candidate.status} <T>· Awaiting verification</T>
+                  </p>
+                  <p className="break-all">{candidate.path}</p>
+                  <p className="break-all">{candidate.branch}</p>
+                  <p>
+                    <T>
+                      Conflicts and local edits stay in the candidate for manual review. Clean up
+                      removes an unchanged worktree and keeps its branch for recovery.
+                    </T>
+                  </p>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={busy || !allowed || candidate.status !== "clean"}
+                    onClick={() => void run({ action: "cleanup", candidateId: candidate.id })}
+                  >
+                    <T>Clean up unused candidate</T>
+                  </Button>
+                </div>
+              ))}
+            </details>
+          )}
         </div>
       )}
     </div>

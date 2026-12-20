@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - Offline regression evaluates only the embedded Zod implementation.
+// oxlint-disable effecttsgo/node-builtin-import -- Offline regression evaluates only the embedded Zod implementation.
 import * as NodeAssert from "node:assert/strict";
 import * as NodeCrypto from "node:crypto";
 import * as NodeFSP from "node:fs/promises";

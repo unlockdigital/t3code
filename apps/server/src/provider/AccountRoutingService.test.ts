@@ -2,6 +2,8 @@ import { expect, it } from "@effect/vitest";
 import {
   AccountRoutingPolicy,
   DEFAULT_SERVER_SETTINGS,
+  EventId,
+  type OrchestrationV2AppThread,
   ProjectId,
   ProviderDriverKind,
   ProviderInstanceId,
@@ -11,7 +13,8 @@ import {
 } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import * as Option from "effect/Option";
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
+import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import * as ProjectStore from "../orchestration-v2/ProjectStore.ts";
@@ -34,23 +37,35 @@ const policy = Schema.decodeSync(AccountRoutingPolicy)({
   minimumHeadroomPercent: 5,
   paidApiFallback: false,
 });
-const project = {
-  projectId,
-  title: "Test",
-  hasCustomTitle: false,
-  workspaceRoot: "/private/local-project",
-  defaultModelSelection: null,
-  defaultThreadEnvMode: null,
-  autoPull: false,
-  pinnedAt: null,
-  archivedAt: null,
-  faviconPath: null,
-  projectIcon: null,
-  scripts: [],
-  createdAt: "2026-10-24T00:00:00.000Z",
-  updatedAt: "2026-10-24T00:00:00.000Z",
-  deletedAt: null,
-};
+const projectLayer = Layer.effect(
+  ProjectStore.ProjectStoreV2,
+  Effect.gen(function* () {
+    const store = yield* ProjectStore.make;
+    const timestamp = "2026-10-24T00:00:00.000Z";
+    yield* store.apply({
+      sequence: 1,
+      eventId: EventId.make("routing-created"),
+      aggregateKind: "project",
+      aggregateId: projectId,
+      occurredAt: timestamp,
+      commandId: null,
+      causationEventId: null,
+      correlationId: null,
+      metadata: {},
+      type: "project.created",
+      payload: {
+        projectId,
+        title: "Test",
+        workspaceRoot: "/private/local-project",
+        defaultModelSelection: null,
+        scripts: [],
+        createdAt: timestamp,
+        updatedAt: timestamp,
+      },
+    });
+    return store;
+  }),
+);
 const provider: ServerProvider = {
   instanceId: selection.instanceId,
   driver: ProviderDriverKind.make("codex"),
@@ -79,21 +94,33 @@ const provider: ServerProvider = {
     externalUsage: { label: "private-billing", url: "https://private.invalid/token" },
   },
 };
-const dependencies = (settings: ServerSettings, reads: Ref.Ref<number>) =>
-  Layer.mergeAll(
-    Layer.mock(ProjectionStore.ProjectionStoreV2)({}),
-    Layer.mock(Settings.ServerSettingsService)({
-      getRoutingSettings: Effect.succeed(settings),
+const fixture = (
+  settings: ServerSettings,
+  reads: Ref.Ref<number>,
+  thread?: OrchestrationV2AppThread,
+) =>
+  Routing.layer.pipe(
+    Layer.updateService(ProjectionStore.ProjectionStoreV2, (store) =>
+      thread === undefined ? store : { ...store, getThread: () => Effect.succeed(thread) },
+    ),
+    Layer.updateService(Settings.ServerSettingsService, (service) => ({
+      ...service,
       getSettings: Effect.die("Preview must use settings without materializing secrets"),
-    }),
-    Layer.mock(Registry.ProviderRegistry)({
+    })),
+    Layer.updateService(Registry.ProviderRegistry, (registry) => ({
+      ...registry,
       getProviders: Ref.update(reads, (value) => value + 1).pipe(Effect.as([provider])),
       refresh: () => Effect.die("Preview cannot refresh providers"),
       refreshInstance: () => Effect.die("Preview cannot refresh an account"),
-    }),
-    Layer.mock(ProjectStore.ProjectStoreV2)({
-      get: (id) => Effect.succeed(id === projectId ? Option.some(project) : Option.none()),
-    }),
+    })),
+    Layer.provide(Settings.layerTest(settings)),
+    Layer.provide(Registry.layerEmpty),
+    Layer.provide(
+      Layer.merge(projectLayer, ProjectionStore.layer).pipe(
+        Layer.provide(NodeCrypto.layerDigest),
+        Layer.provide(SqlitePersistence.layerMemory),
+      ),
+    ),
   );
 
 it.effect(
@@ -104,13 +131,7 @@ it.effect(
       const result = yield* Routing.AccountRoutingService.use((routing) =>
         routing.preview({ projectId, requestedSelection: selection }),
       ).pipe(
-        Effect.provide(
-          Routing.layer.pipe(
-            Layer.provide(
-              dependencies({ ...DEFAULT_SERVER_SETTINGS, accountRouting: policy }, reads),
-            ),
-          ),
-        ),
+        Effect.provide(fixture({ ...DEFAULT_SERVER_SETTINGS, accountRouting: policy }, reads)),
       );
       expect(result.dispatchAllowed).toBe(false);
       expect(result.activationBlockers).toContain("previewOnly");
@@ -143,7 +164,7 @@ it.effect("keeps private requirements authoritative over a caller's optional fla
     };
     const result = yield* Routing.AccountRoutingService.use((routing) =>
       routing.preview({ projectId, requestedSelection: selection, requirePrivateRoute: false }),
-    ).pipe(Effect.provide(Routing.layer.pipe(Layer.provide(dependencies(settings, reads)))));
+    ).pipe(Effect.provide(fixture(settings, reads)));
     expect(result.target).toBeNull();
     expect(result.dispatchAllowed).toBe(false);
     expect(result.stages.flatMap((stage) => stage.reasons)).toContain("privateRouteRequired");
@@ -172,11 +193,7 @@ it.effect(
           expect(missing.reason).toBe("context-unavailable");
           expect(mismatched.reason).toBe("context-unavailable");
         }),
-      ).pipe(
-        Effect.provide(
-          Routing.layer.pipe(Layer.provide(dependencies(DEFAULT_SERVER_SETTINGS, reads))),
-        ),
-      );
+      ).pipe(Effect.provide(fixture(DEFAULT_SERVER_SETTINGS, reads)));
       expect(yield* Ref.get(reads)).toBe(0);
     }),
 );
@@ -196,12 +213,8 @@ it.effect("honors a saved thread's private route and rejects deleted thread cont
         providerConfigHash: "saved-private-connection",
       },
     };
-    const service = Routing.layer.pipe(
-      Layer.provide(
-        Layer.mock(ProjectionStore.ProjectionStoreV2)({ getThread: () => Effect.succeed(thread) }),
-      ),
-      Layer.provide(dependencies({ ...DEFAULT_SERVER_SETTINGS, accountRouting: policy }, reads)),
-    );
+    const settings = { ...DEFAULT_SERVER_SETTINGS, accountRouting: policy };
+    const service = fixture(settings, reads, thread);
     const result = yield* Routing.AccountRoutingService.use((routing) =>
       routing.preview({
         projectId,
@@ -212,23 +225,14 @@ it.effect("honors a saved thread's private route and rejects deleted thread cont
     ).pipe(Effect.provide(service));
     expect(result.target).toBeNull();
     expect(result.stages.flatMap((stage) => stage.reasons)).toContain("privateRouteRequired");
-    const deletedService = Routing.layer.pipe(
-      Layer.provide(
-        Layer.mock(ProjectionStore.ProjectionStoreV2)({
-          getThread: () => Effect.succeed({ ...thread, deletedAt: thread.createdAt }),
-        }),
-      ),
-      Layer.provide(dependencies({ ...DEFAULT_SERVER_SETTINGS, accountRouting: policy }, reads)),
-    );
-    const error = yield* Effect.flip(
-      Routing.AccountRoutingService.use((routing) =>
-        routing.preview({
-          projectId,
-          threadId,
-          requestedSelection: selection,
-        }),
-      ).pipe(Effect.provide(deletedService)),
-    );
+    const deletedService = fixture(settings, reads, { ...thread, deletedAt: thread.createdAt });
+    const error = yield* Routing.AccountRoutingService.use((routing) =>
+      routing.preview({
+        projectId,
+        threadId,
+        requestedSelection: selection,
+      }),
+    ).pipe(Effect.flip, Effect.provide(deletedService));
     expect(error.reason).toBe("context-unavailable");
   }),
 );

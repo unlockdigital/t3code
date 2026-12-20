@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off
+// oxlint-disable effecttsgo/node-builtin-import -- The SDK reader uses Node subprocess streams for Content-Length frames.
 // The SDK transport needs Node streams for its Content-Length RPC reader.
 import * as NodeChildProcess from "node:child_process";
 import type { ServerProviderUsageLimits, ServerProviderUsageWindow } from "@t3tools/contracts";

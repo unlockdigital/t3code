@@ -1,9 +1,19 @@
 import { expect, it } from "@effect/vitest";
 import { ProviderInstanceId } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
-import * as Layer from "effect/Layer";
+import * as Stream from "effect/Stream";
 import * as OpenCode2Server from "./OpenCode2Server.ts";
 import * as ScopedText from "./scopedText.ts";
+
+const scopedGenerator = (connection: OpenCode2Server.OpenCode2Connection) =>
+  ScopedText.make.pipe(
+    Effect.provideService(OpenCode2Server.OpenCode2Server, {
+      withConnection: (use) => use(connection),
+      connections: Stream.empty,
+      forget: Effect.void,
+      closeIdle: Effect.void,
+    }),
+  );
 
 it.effect("uses only the stateless prompt/model endpoint, with no session or workspace", () =>
   Effect.gen(function* () {
@@ -20,11 +30,7 @@ it.effect("uses only the stateless prompt/model endpoint, with no session or wor
         },
       },
     } as unknown as OpenCode2Server.OpenCode2Connection;
-    const generate = yield* ScopedText.make.pipe(
-      Effect.provide(
-        Layer.mock(OpenCode2Server.OpenCode2Server)({ withConnection: (use) => use(connection) }),
-      ),
-    );
+    const generate = yield* scopedGenerator(connection);
     const modelSelection = {
       instanceId: ProviderInstanceId.make("synthetic-go"),
       model: "opencode-go/synthetic-coder",
@@ -56,11 +62,7 @@ it.effect("blocks remote servers and unsupported agent options before sending", 
         },
       },
     } as unknown as OpenCode2Server.OpenCode2Connection;
-    const generate = yield* ScopedText.make.pipe(
-      Effect.provide(
-        Layer.mock(OpenCode2Server.OpenCode2Server)({ withConnection: (use) => use(connection) }),
-      ),
-    );
+    const generate = yield* scopedGenerator(connection);
     const modelSelection = {
       instanceId: ProviderInstanceId.make("synthetic-go"),
       model: "opencode-go/synthetic-coder",

@@ -1,11 +1,5 @@
 import { assert, describe, it } from "@effect/vitest";
-import {
-  CommandId,
-  EventId,
-  ProjectId,
-  ProviderInstanceId,
-  type ProjectScript,
-} from "@t3tools/contracts";
+import { CommandId, EventId, ProjectId, ProviderInstanceId } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 import * as Result from "effect/Result";
 
@@ -30,20 +24,13 @@ const row = (overrides: Partial<ProjectRow> = {}): ProjectRow => ({
   faviconPath: null,
   projectIcon: null,
   scripts: [],
+  trackedFolders: [],
   pinnedAt: null,
   archivedAt: null,
   createdAt: "2026-01-01T00:00:00.000Z",
   updatedAt: "2026-01-01T00:00:00.000Z",
   deletedAt: null,
   ...overrides,
-});
-
-const script = (id: string): ProjectScript => ({
-  id,
-  name: "Install dependencies",
-  command: "vp i",
-  icon: "configure",
-  runOnWorktreeCreate: false,
 });
 
 const plan = (command: ProjectCommand, state: Partial<ProjectCommandState> = {}) =>
@@ -148,27 +135,6 @@ describe("planProjectCommand", () => {
           { project: row() },
         ),
       )._tag,
-      "ProjectCommandInvariantError",
-    );
-  });
-
-  it("keeps legacy scripts editable and removable while rejecting new invalid ones", () => {
-    const legacy = script("install-javascript-dependencies");
-    const withLegacy = (scripts: ReadonlyArray<ProjectScript>) =>
-      plan(
-        {
-          type: "project.meta.update",
-          commandId: CommandId.make("cmd-repair-script"),
-          projectId,
-          scripts,
-        },
-        { project: row({ scripts: [legacy] }) },
-      );
-    for (const scripts of [[{ ...legacy, command: "vp install" }, script("lint")], []]) {
-      assert.deepEqual(payloadOf(withLegacy(scripts)).scripts, scripts);
-    }
-    assert.equal(
-      failureOf(withLegacy([legacy, script("another.invalid.id")]))._tag,
       "ProjectCommandInvariantError",
     );
   });

@@ -18,7 +18,6 @@ jobs:
     timeout-minutes: 5
     env:
       BUDGET: apps/server/src/provider/agentContextBudget.json
-      BASE_REF: ${{ github.base_ref }}
       ALLOW_INCREASE: ${{ contains(github.event.pull_request.labels.*.name, 'agent-context-increase') }}
     steps:
       - name: Checkout
@@ -26,15 +25,15 @@ jobs:
         with:
           sparse-checkout: apps/server/src/provider/agentContextBudget.json
           sparse-checkout-cone-mode: false
+          fetch-depth: 2
 
       - name: Compare with the target branch
         run: |
-          git fetch --quiet --depth=1 origin "refs/heads/$BASE_REF"
-          if ! git cat-file -e "FETCH_HEAD:$BUDGET" 2>/dev/null; then
+          if ! git cat-file -e "HEAD^1:$BUDGET" 2>/dev/null; then
             echo "The target branch has no agent context budget yet."
             exit 0
           fi
-          git show "FETCH_HEAD:$BUDGET" > "$RUNNER_TEMP/main.json"
+          git show "HEAD^1:$BUDGET" > "$RUNNER_TEMP/main.json"
           grown=$(jq -r --slurpfile main "$RUNNER_TEMP/main.json" '
             to_entries[]
             | select($main[0][.key] != null and .value > $main[0][.key])

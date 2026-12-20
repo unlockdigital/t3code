@@ -1,4 +1,4 @@
-import { msg, T, useGT, useMessages } from "gt-react";
+import { msg, T, useGT, useMessages, plural, part } from "gt-react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import {
   ActivityIcon,
@@ -16,6 +16,7 @@ import {
   useEffect,
   useEffectEvent,
   type MouseEvent,
+  type ReactNode,
 } from "react";
 import type { ServerProvider } from "@t3tools/contracts";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
@@ -77,20 +78,59 @@ const STATUS_COLOR: Record<HomeActivityKind, string> = {
 };
 
 export function HomeActivity() {
-  const gt = useGT();
-  const messages = useMessages();
   const threads = useDeferredValue(useThreadShells());
   const projects = useProjects();
   const { environments } = useEnvironments();
   const providers = useEnvironmentProviders();
   const bootstrapped = useAllEnvironmentShellsBootstrapped();
   const localVisits = useUiStateStore((state) => state.threadLastVisitedAtById);
+  const menu = useThreadActionMenu();
+  return (
+    <HomeActivityOverview
+      threads={threads}
+      projects={projects}
+      environments={environments}
+      providers={providers}
+      bootstrapped={bootstrapped}
+      localVisits={localVisits}
+      menu={menu}
+    >
+      <HomeCreateActions />
+    </HomeActivityOverview>
+  );
+}
+
+export function HomeActivityOverview({
+  threads,
+  projects,
+  environments,
+  providers,
+  bootstrapped,
+  localVisits,
+  menu,
+  children,
+}: {
+  readonly threads: ReturnType<typeof useThreadShells>;
+  readonly projects: ReturnType<typeof useProjects>;
+  readonly environments: readonly {
+    readonly environmentId: string;
+    readonly label: string;
+    readonly connection: { readonly phase: string };
+  }[];
+  readonly providers: ReturnType<typeof useEnvironmentProviders>;
+  readonly bootstrapped: boolean;
+  readonly localVisits: Readonly<Record<string, string>>;
+  readonly menu: Pick<ReturnType<typeof useThreadActionMenu>, "openMenu" | "closeMenu">;
+  readonly children?: ReactNode;
+}) {
+  const gt = useGT();
+  const messages = useMessages();
+  const { openMenu, closeMenu } = menu;
   const now = useNowMinute();
   const liveRows = buildHomeActivity(threads, `${now}:00.000Z`, localVisits);
   const [held, setHeld] = useState<{ rows: Activity[]; at: string } | null>(null);
   const rows = held?.rows ?? liveRows;
   const [renaming, setRenaming] = useState<Activity | null>(null);
-  const { openMenu, closeMenu } = useThreadActionMenu();
   const navigate = useNavigate();
   const pendingNavigation = useRef<ReturnType<typeof setTimeout> | null>(null);
   const cancelNavigation = () => {
@@ -115,7 +155,7 @@ export function HomeActivity() {
       (entry) =>
         entry.environmentId === row.thread.environmentId && entry.id === row.thread.projectId,
     );
-    void openMenu(position, {
+    void openMenu(position, undefined, {
       threadRef: scopeThreadRef(row.thread.environmentId, row.thread.id),
       projectCwd: project?.workspaceRoot ?? null,
       onStartRename: () => setRenaming(row),
@@ -123,9 +163,9 @@ export function HomeActivity() {
       .catch((error: unknown) => {
         toastManager.add({
           type: "error",
-          title: gt("Thread action failed"),
+          title: gt`Thread action failed`,
           description:
-            error instanceof Error ? error.message : gt("Try opening the thread menu again."),
+            error instanceof Error ? error.message : gt`Try opening the thread menu again.`,
         });
       })
       .finally(() => setHeld(null));
@@ -169,10 +209,10 @@ export function HomeActivity() {
           <h1 className="text-sm font-medium">
             <T>Workspace activity</T>
           </h1>
-          <HomeCreateActions />
+          {children}
         </div>
         <p className="text-xs text-muted-foreground">
-          {connected} {connected === 1 ? "environment" : "environments"} connected
+          {gt`${plural({ count: connected }, { one: part`${{ count: connected }} environment connected`, other: part`${{ count: connected }} environments connected` })}`}
         </p>
       </div>
       <div className="grid grid-cols-2 gap-y-4 rounded-xl border border-border/60 bg-muted/20 py-4 sm:grid-cols-4 sm:divide-x">
@@ -234,7 +274,7 @@ export function HomeActivity() {
                           scopedProjectKey(
                             scopeProjectRef(row.thread.environmentId, row.thread.projectId),
                           ),
-                        ) ?? "Project"
+                        ) ?? gt`Project`
                       }
                       environment={environment?.label ?? row.thread.environmentId}
                       online={environment?.connection.phase === "connected"}
@@ -253,8 +293,7 @@ export function HomeActivity() {
             variant="outline"
             onClick={() => setVisibleCount((count) => count + 24)}
           >
-            <T>Show more threads (</T>
-            {rows.length - visibleCount})
+            {gt`Show more threads (${{ count: rows.length - visibleCount }})`}
           </Button>
         </div>
       )}
@@ -359,7 +398,9 @@ function ActivityRow({
     .flatMap((member) => member.pendingBackgroundTasks)
     .find((task) => task.description)?.description;
   const message = row.thread.source.latestVisibleMessage?.text;
-  const preview = (background ? `Background: ${background}` : message ? `Latest: ${message}` : "")
+  const preview = (
+    background ? gt`Background: ${{ background }}` : message ? gt`Latest: ${{ message }}` : ""
+  )
     .replace(/\s+/g, " ")
     .slice(0, 180);
   const Icon =
@@ -413,7 +454,7 @@ function ActivityRow({
             {row.unread && (
               <span
                 className="size-1.5 shrink-0 rounded-full bg-info"
-                aria-label={gt("Unread completion")}
+                aria-label={gt`Unread completion`}
               />
             )}
           </div>
@@ -429,10 +470,7 @@ function ActivityRow({
             {row.agentCount > 1 && (
               <span
                 className="inline-flex items-center gap-1.5"
-                aria-label={gt(
-                  "Known roster: {length} linked thread agents, {nativeAgentCount} additional provider-reported background agents",
-                  { length: row.members.length, nativeAgentCount: row.nativeAgentCount },
-                )}
+                aria-label={gt`Known roster: ${{ length: row.members.length }} linked thread agents, ${{ nativeAgentCount: row.nativeAgentCount }} additional provider-reported background agents`}
               >
                 <span className="inline-flex -space-x-1">
                   {roster.slice(0, 3).map((provider) => (
@@ -450,7 +488,7 @@ function ActivityRow({
                     </span>
                   ))}
                 </span>
-                <span>{row.agentCount} agents</span>
+                <span>{gt`${{ count: row.agentCount }} agents`}</span>
               </span>
             )}
           </div>
@@ -465,14 +503,14 @@ function ActivityRow({
             )}
           >
             <Icon className="size-3" />
-            {online ? row.label : gt("Offline")}
+            {online ? row.label : gt`Offline`}
           </span>
           <span
             className="text-xs tabular-nums text-muted-foreground"
             aria-label={
               online
-                ? gt("Elapsed time for the latest task")
-                : gt("Last known status: {label}", { label: row.label })
+                ? gt`Elapsed time for the latest task`
+                : gt`Last known status: ${{ label: row.label }}`
             }
           >
             {online && row.startedAt ? (
@@ -485,9 +523,9 @@ function ActivityRow({
                 }}
               />
             ) : online ? (
-              gt("Unknown")
+              gt`Unknown`
             ) : (
-              gt("Last known")
+              gt`Last known`
             )}
           </span>
           <ArrowUpRightIcon
@@ -499,7 +537,7 @@ function ActivityRow({
       <Button
         variant="ghost"
         size="icon-sm"
-        aria-label={gt("Actions for {title}", { title: row.thread.title })}
+        aria-label={gt`Actions for ${{ title: row.thread.title }}`}
         onClick={(event) => {
           const rect = event.currentTarget.getBoundingClientRect();
           onMenu({ x: rect.left, y: rect.bottom }, new Date(Date.now()).toISOString());

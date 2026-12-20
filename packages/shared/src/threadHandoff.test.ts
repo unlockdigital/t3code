@@ -102,6 +102,11 @@ describe("portable conversation context", () => {
     };
     const context = threadTranscriptContext(EnvironmentId.make("local-env"), transcript);
     expect(context.reference).toBe("t3-thread://v2/local-env/thread-1");
+    const local = threadTranscriptContext(EnvironmentId.make("local-env"), {
+      ...transcript,
+      threadId: ThreadId.make("folder/space %3A"),
+    });
+    expect(local.reference).toBe("t3-thread://v2/local-env/folder/space %3A");
     expect(context.entries.map((entry) => [entry.role, entry.text])).toEqual([
       ["assistant", "A complete answer"],
       ["plan", "1. Finish"],
@@ -138,6 +143,7 @@ describe("portable conversation context", () => {
     });
     expect(handoff).toContain("Source thread: ` t3-thread://v2/local-env/");
     expect(handoff).toContain("`` /private/$(touch test)`file/conversation.md ``");
+    expect(handoff).not.toContain("https://");
     expect(handoff).not.toContain("```sh");
   });
 });

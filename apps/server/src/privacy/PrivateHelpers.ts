@@ -85,16 +85,28 @@ export const make = Effect.gen(function* () {
   const packets = yield* Ref.make(new Map<string, StoredPacket>());
   let ordinal = 0;
   const context = Effect.fn("PrivateHelpers.context")(function* (threadId: ThreadId) {
-    const thread = yield* threads
-      .getThread(threadId)
-      .pipe(Effect.mapError(() => new PrivateHelperError({ reason: "private-required" })));
+    const thread = yield* threads.getThread(threadId).pipe(
+      Effect.mapError(
+        () =>
+          // oxlint-disable-next-line t3code/require-error-cause -- helper errors cross the wire and must omit private context and model output
+          new PrivateHelperError({ reason: "private-required" }),
+      ),
+    );
     if (thread.privateModelRoute === undefined)
       return yield* new PrivateHelperError({ reason: "private-required" });
     const current = yield* settings.getRoutingSettings.pipe(
-      Effect.mapError(() => new PrivateHelperError({ reason: "changed" })),
+      Effect.mapError(
+        () =>
+          // oxlint-disable-next-line t3code/require-error-cause -- helper errors cross the wire and must omit private context and model output
+          new PrivateHelperError({ reason: "changed" }),
+      ),
     );
     yield* assertPrivateModelSelection(current, thread, thread.modelSelection).pipe(
-      Effect.mapError(() => new PrivateHelperError({ reason: "changed" })),
+      Effect.mapError(
+        () =>
+          // oxlint-disable-next-line t3code/require-error-cause -- helper errors cross the wire and must omit private context and model output
+          new PrivateHelperError({ reason: "changed" }),
+      ),
     );
     return { thread, current };
   });
@@ -224,7 +236,11 @@ export const make = Effect.gen(function* () {
             Effect.flatMap((reply) =>
               reply.text.length <= 24_000
                 ? decodeArtifact(reply.text).pipe(
-                    Effect.mapError(() => new PrivateHelperError({ reason: "execution-failed" })),
+                    Effect.mapError(
+                      () =>
+                        // oxlint-disable-next-line t3code/require-error-cause -- helper errors cross the wire and must omit private context and model output
+                        new PrivateHelperError({ reason: "execution-failed" }),
+                    ),
                   )
                 : Effect.fail(new PrivateHelperError({ reason: "execution-failed" })),
             ),

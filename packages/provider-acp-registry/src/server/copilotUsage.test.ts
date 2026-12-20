@@ -159,6 +159,8 @@ describe("Copilot account usage", () => {
         AcpRegistrySupport.AcpRegistryCatalog,
         AcpRegistrySupport.AcpRegistryCatalog.of({
           inspect: () => Effect.die("unused"),
+          refreshIndex: () => Effect.succeed(false),
+          invalidateIndex: () => Effect.void,
           search: () => Effect.die("unused"),
           prepare: () => Effect.die("unused"),
           uninstallManagedBinary: () => Effect.die("unused"),
@@ -172,6 +174,8 @@ describe("Copilot account usage", () => {
     Effect.gen(function* () {
       const catalog = AcpRegistrySupport.AcpRegistryCatalog.of({
         inspect: () => Effect.die("unused"),
+        refreshIndex: () => Effect.succeed(false),
+        invalidateIndex: () => Effect.void,
         search: () => Effect.die("unused"),
         prepare: () => Effect.die("unused"),
         uninstallManagedBinary: () => Effect.die("unused"),

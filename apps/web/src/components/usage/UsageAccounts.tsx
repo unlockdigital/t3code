@@ -152,7 +152,7 @@ function AccountRow({
               >
                 {remaining}%{" "}
                 <span className="text-xs font-normal text-muted-foreground">
-                  left{remaining === 0 ? gt(" · Exhausted") : ""}
+                  left{remaining === 0 ? gt` · Exhausted` : ""}
                 </span>
               </dd>
             </div>
@@ -249,7 +249,7 @@ function AccountRow({
               <dd>
                 <button
                   type="button"
-                  aria-label={gt("Credit details for {label}", { label: account.label })}
+                  aria-label={gt`Credit details for ${{ label: account.label }}`}
                   aria-expanded={expanded}
                   aria-controls={detailsId}
                   onClick={() => setExpanded((value) => !value)}
@@ -258,7 +258,7 @@ function AccountRow({
                   <span className="flex items-center gap-1 text-xs text-muted-foreground wrap-anywhere">
                     <T>Credits remaining</T>
                     {prepaidBalance && limits?.unavailable?.reason === "probeFailed"
-                      ? gt(" · stale")
+                      ? gt` · stale`
                       : ""}
                     <ChevronDownIcon
                       aria-hidden
@@ -283,11 +283,11 @@ function AccountRow({
               <dt className="text-xs text-muted-foreground">
                 <T>Dollars remaining</T>
                 {prepaidBalance && limits?.unavailable?.reason === "probeFailed"
-                  ? gt(" · stale")
+                  ? gt` · stale`
                   : ""}
               </dt>
               <dd className="flex flex-wrap items-baseline gap-x-2 text-lg font-semibold tabular-nums">
-                {prepaidBalance ? formatUsd(prepaidBalance.remainingUsd) : gt("Unavailable")}
+                {prepaidBalance ? formatUsd(prepaidBalance.remainingUsd) : gt`Unavailable`}
                 {creditPercent !== null ? (
                   <span className="text-xs font-normal text-muted-foreground">
                     {creditPercent.toLocaleString(undefined, { maximumFractionDigits: 1 })}
@@ -306,15 +306,11 @@ function AccountRow({
               {creditPercent !== null ? (
                 <div
                   role="meter"
-                  aria-label={gt("Credits remaining for {label}", { label: account.label })}
+                  aria-label={gt`Credits remaining for ${{ label: account.label }}`}
                   aria-valuemin={0}
                   aria-valuemax={100}
                   aria-valuenow={creditPercent}
-                  aria-valuetext={gt("{value1} remaining, {value2}% of {value3}", {
-                    value1: formatUsd(prepaidBalance!.remainingUsd),
-                    value2: creditPercent.toFixed(1),
-                    value3: formatUsd(prepaidBalance!.totalGrantedUsd!),
-                  })}
+                  aria-valuetext={gt`${{ value1: formatUsd(prepaidBalance!.remainingUsd) }} remaining, ${{ value2: creditPercent.toFixed(1) }}% of ${{ value3: formatUsd(prepaidBalance!.totalGrantedUsd!) }}`}
                   className="h-1 max-w-56 overflow-hidden rounded-full bg-foreground/10"
                 >
                   <div
@@ -329,7 +325,7 @@ function AccountRow({
               {!prepaidBalance ? (
                 <p className="text-xs text-muted-foreground">
                   {limits?.unavailable?.message ??
-                    gt("Connect account billing access to read the balance.")}
+                    gt`Connect account billing access to read the balance.`}
                 </p>
               ) : null}
             </div>
@@ -342,8 +338,8 @@ function AccountRow({
               <dd className="text-xs text-muted-foreground">
                 {limits?.unavailable?.message ??
                   (limits?.unavailable?.reason === "probeFailed"
-                    ? gt("Usage could not be refreshed. Check this connection’s sign-in.")
-                    : gt("This connection has not reported account usage."))}
+                    ? gt`Usage could not be refreshed. Check this connection’s sign-in.`
+                    : gt`This connection has not reported account usage.`)}
               </dd>
             </div>
           ) : null}
@@ -351,7 +347,7 @@ function AccountRow({
         <Button
           variant="ghost-muted"
           size="sm"
-          aria-label={gt("Details for {label}", { label: account.label })}
+          aria-label={gt`Details for ${{ label: account.label }}`}
           aria-expanded={expanded}
           aria-controls={detailsId}
           onClick={() => setExpanded((value) => !value)}
@@ -380,26 +376,21 @@ function AccountRow({
               <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-xs">
                 <span className="text-muted-foreground">
                   <T>Monthly API spending</T>
-                  {monthlySpend.stale ? gt(" · stale") : ""}
+                  {monthlySpend.stale ? gt` · stale` : ""}
                 </span>
                 <span className="font-medium tabular-nums">
-                  {monthlySpend.spentUsd === null
-                    ? gt("Unknown")
-                    : formatUsd(monthlySpend.spentUsd)}{" "}
+                  {monthlySpend.spentUsd === null ? gt`Unknown` : formatUsd(monthlySpend.spentUsd)}{" "}
                   / {formatUsd(monthlySpend.budgetUsd)}
                 </span>
               </div>
               {monthlySpend.percentUsed !== null ? (
                 <div
                   role="meter"
-                  aria-label={gt("Monthly spending for {label}", { label: account.label })}
+                  aria-label={gt`Monthly spending for ${{ label: account.label }}`}
                   aria-valuemin={0}
                   aria-valuemax={100}
                   aria-valuenow={monthlySpend.percentUsed}
-                  aria-valuetext={gt("{value1} spent of {value2} monthly budget", {
-                    value1: formatUsd(monthlySpend.spentUsd!),
-                    value2: formatUsd(monthlySpend.budgetUsd),
-                  })}
+                  aria-valuetext={gt`${{ value1: formatUsd(monthlySpend.spentUsd!) }} spent of ${{ value2: formatUsd(monthlySpend.budgetUsd) }} monthly budget`}
                   className="h-1 overflow-hidden rounded-full bg-foreground/10"
                 >
                   <div
@@ -414,14 +405,10 @@ function AccountRow({
               ) : null}
               <p className="text-xs text-muted-foreground">
                 {monthlySpend.spentUsd === null
-                  ? gt("Monthly usage unavailable. Refresh to check.")
+                  ? gt`Monthly usage unavailable. Refresh to check.`
                   : monthlySpend.overBudgetUsd! > 0
-                    ? gt("{value1} over budget.", {
-                        value1: formatUsd(monthlySpend.overBudgetUsd!),
-                      })
-                    : gt("{value1} left in budget.", {
-                        value1: formatUsd(monthlySpend.remainingUsd!),
-                      })}{" "}
+                    ? gt`${{ value1: formatUsd(monthlySpend.overBudgetUsd!) }} over budget.`
+                    : gt`${{ value1: formatUsd(monthlySpend.remainingUsd!) }} left in budget.`}{" "}
                 <T>Account-wide · Calendar month (UTC) · Tracking only.</T>
               </p>
               {monthlySpend.spentUsd !== null ? (
@@ -466,15 +453,15 @@ function AccountRow({
                 <p>
                   <T>Estimated spend:</T>{" "}
                   {history.records === 0
-                    ? gt("Unknown")
+                    ? gt`Unknown`
                     : history.unpriced && history.costUsd === 0
-                      ? gt("Unpriced")
+                      ? gt`Unpriced`
                       : `${formatUsd(history.costUsd)}${history.unpriced ? "+" : ""}`}
                 </p>
                 <p>
                   {history.records
                     ? `${formatTokens(history.tokens)} tokens${history.partial ? " · Partial history" : ""}`
-                    : gt("No recorded activity")}
+                    : gt`No recorded activity`}
                 </p>
                 <p>
                   {history.sinceDay} – {history.untilDay}
@@ -488,10 +475,7 @@ function AccountRow({
                 variant="outline"
                 size="sm-multiline"
                 className="max-w-full"
-                aria-label={gt("Open {label} for {label2}", {
-                  label: external.label,
-                  label2: account.label,
-                })}
+                aria-label={gt`Open ${{ label: external.label }} for ${{ label2: account.label }}`}
                 onClick={() => void ensureLocalApi().shell.openExternal(external.url)}
               >
                 <T>Billing</T>
@@ -558,7 +542,7 @@ function SortableAccount({
             className="min-h-11 min-w-11 touch-none cursor-grab"
             {...attributes}
             {...listeners}
-            aria-label={gt("Drag {label}", { label: account.label })}
+            aria-label={gt`Drag ${{ label: account.label }}`}
           >
             <GripVerticalIcon aria-hidden />
           </Button>
@@ -570,7 +554,7 @@ function SortableAccount({
             onClick={() => {
               if (index > 0) onMove(index - 1);
             }}
-            aria-label={gt("Move {label} up", { label: account.label })}
+            aria-label={gt`Move ${{ label: account.label }} up`}
           >
             <ArrowUpIcon aria-hidden />
           </Button>
@@ -582,7 +566,7 @@ function SortableAccount({
             onClick={() => {
               if (index < count - 1) onMove(index + 1);
             }}
-            aria-label={gt("Move {label} down", { label: account.label })}
+            aria-label={gt`Move ${{ label: account.label }} down`}
           >
             <ArrowDownIcon aria-hidden />
           </Button>
@@ -629,11 +613,7 @@ export function UsageAccounts({
     if (next) {
       if (announce) {
         setMoveAnnouncement((previous) => ({
-          text: gt("Moved from position {value1} to position {value2} of {length}.", {
-            value1: visibleKeys.indexOf(from) + 1,
-            value2: visibleKeys.indexOf(to) + 1,
-            length: visibleKeys.length,
-          }),
+          text: gt`Moved from position ${{ value1: visibleKeys.indexOf(from) + 1 }} to position ${{ value2: visibleKeys.indexOf(to) + 1 }} of ${{ length: visibleKeys.length }}.`,
           sequence: previous.sequence + 1,
         }));
       }
@@ -751,7 +731,7 @@ export function UsageAccounts({
             </DropdownMenu>
           )}
           <ToggleGroup
-            aria-label={gt("Usage density")}
+            aria-label={gt`Usage density`}
             className="min-w-0 max-w-full flex-wrap"
             value={[density]}
             onValueChange={(values) => {

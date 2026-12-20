@@ -1,15 +1,17 @@
-// @effect-diagnostics nodeBuiltinImport:off globalFetch:off globalDateInEffect:off
-// This Node adapter keeps subprocess exit codes, output limits, and request deadlines explicit.
+// oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-fetch -- This Node adapter keeps subprocess exit codes, output limits, and request deadlines explicit.
 import * as NodeChildProcess from "node:child_process";
 import * as NodeCrypto from "node:crypto";
 import * as NodeFSP from "node:fs/promises";
+import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 import * as Context from "effect/Context";
+import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 import { UpstreamError, UpstreamStatus, type UpstreamRequest } from "@t3tools/contracts";
+import bundledSource from "../../../../docs/unlock-digital/upstream.json" with { type: "json" };
 import * as ServerConfig from "../config.ts";
 
 const isUpstreamError = Schema.is(UpstreamError);
@@ -148,20 +150,102 @@ export class UpstreamUpdates extends Context.Service<
   }
 >()("t3/upstream/UpstreamUpdates") {}
 
+function initialStatus(source: typeof SourceConfig.Type): UpstreamStatus {
+  return {
+    ...source,
+    customCommits: 0,
+    dirty: false,
+    latest: null,
+    updateAvailable: false,
+    checkedAt: null,
+    releaseError: null,
+    security: { checkedAt: null, error: null, advisories: [] },
+    candidates: [],
+  };
+}
+
+async function resolveStatus(
+  state: UpstreamStatus,
+  github: UpstreamHost["Service"]["github"],
+  refresh: boolean,
+) {
+  const result = { ...state, candidates: state.candidates.map((candidate) => ({ ...candidate })) };
+  if (refresh) {
+    try {
+      const latest = selectStable(await github(`repos/${state.repository}/releases/latest`));
+      if (!latest) throw new Error("No stable release");
+      result.latest = {
+        tag: latest.tag_name,
+        url: `https://github.com/${state.repository}/releases/tag/${latest.tag_name}`,
+        notes: (latest.body ?? "").slice(0, 40_000),
+        securityNotes: (latest.body ?? "")
+          .split("\n")
+          .filter((line) => /security|vulnerab|CVE-|GHSA-/i.test(line))
+          .slice(0, 30)
+          .map((line) => line.slice(0, 1000)),
+      };
+      result.checkedAt = DateTime.formatIso(DateTime.nowUnsafe());
+      result.releaseError = null;
+    } catch {
+      result.releaseError =
+        "GitHub release check failed. Check your connection or GitHub rate limits and try again. Previous results may be stale.";
+    }
+    try {
+      const advisories = decodeAdvisories(
+        await github(`repos/${state.repository}/security-advisories?per_page=100`),
+      );
+      result.security = {
+        checkedAt: DateTime.formatIso(DateTime.nowUnsafe()),
+        error:
+          advisories.length === 100
+            ? "First 100 advisories shown; review GitHub for the full list."
+            : null,
+        advisories: advisories.map((item) => ({
+          title: item.summary,
+          url: `https://github.com/${state.repository}/security/advisories/${item.ghsa_id}`,
+          fixes: (item.vulnerabilities ?? []).map(
+            (entry) =>
+              `${entry.package.name ?? "Package"}: ${entry.patched_versions ? `patched versions ${entry.patched_versions}` : "no patched versions published"}`,
+          ),
+        })),
+      };
+    } catch {
+      result.security = {
+        ...result.security,
+        error: "Public security advisories unavailable. Previous results may be stale.",
+      };
+    }
+  }
+  result.updateAvailable =
+    result.latest !== null && compareVersions(result.latest.tag, state.baseTag) > 0;
+  return result;
+}
+
 const make = Effect.gen(function* () {
   const config = yield* ServerConfig.ServerConfig;
   const lock = yield* Semaphore.make(1);
   const host = yield* UpstreamHost;
   const git = host.git;
   const publicGithub = host.github;
+  // Packaged desktop starts the server in the home directory, which may itself be a Git repo.
+  const desktopHome = config.mode === "desktop" && config.cwd === NodeOS.homedir();
+  let releaseStatus: UpstreamStatus = { ...initialStatus(bundledSource), readOnly: true };
   const execute = Effect.fn("UpstreamUpdates.execute")((input: UpstreamRequest) =>
     Effect.tryPromise({
       try: async () => {
-        const root = (
-          await git(config.cwd, ["rev-parse", "--show-toplevel"]).catch((cause) => {
-            throw new UpstreamError({ stage: "checkout", cause });
-          })
-        ).stdout;
+        const root = desktopHome
+          ? null
+          : await git(config.cwd, ["rev-parse", "--show-toplevel"]).then(
+              (result) => result.stdout,
+              () => null,
+            );
+        if (!root) {
+          if (input.action === "prepare" || input.action === "cleanup")
+            throw new UpstreamError({ stage: "checkout", cause: undefined });
+          if (input.action === "refresh")
+            releaseStatus = await resolveStatus(releaseStatus, publicGithub, true);
+          return releaseStatus;
+        }
         let source;
         try {
           source = decodeSource(
@@ -212,81 +296,26 @@ const make = Effect.gen(function* () {
           if (!(error instanceof Error && "code" in error && error.code === "ENOENT"))
             throw new UpstreamError({ stage: "candidate-record", cause: error });
         }
-        const state: UpstreamStatus = saved ?? {
-          ...source,
-          customCommits: 0,
-          dirty: false,
-          latest: null,
-          updateAvailable: false,
-          checkedAt: null,
-          releaseError: null,
-          security: { checkedAt: null, error: null, advisories: [] },
-          candidates: [],
-        };
-        const result = {
+        const state = saved ?? initialStatus(source);
+        const current = {
           ...state,
           ...source,
-          candidates: state.candidates.map((candidate) => ({ ...candidate })),
+          readOnly: false,
           customCommits: Number(
             (await git(root, ["rev-list", "--count", `${source.baseCommit}..HEAD`])).stdout,
           ),
           dirty:
             (await git(root, ["status", "--porcelain", "--untracked-files=normal"])).stdout !== "",
         };
+        const result = await resolveStatus(
+          current,
+          publicGithub,
+          input.action === "refresh" || input.action === "prepare",
+        );
         const save = async () => {
           await NodeFSP.writeFile(`${statePath}.tmp`, encodeStatus(result), { mode: 0o600 });
           await NodeFSP.rename(`${statePath}.tmp`, statePath);
         };
-        if (input.action === "refresh" || input.action === "prepare") {
-          try {
-            const latest = selectStable(
-              await publicGithub(`repos/${source.repository}/releases/latest`),
-            );
-            if (!latest) throw new Error("No stable release");
-            result.latest = {
-              tag: latest.tag_name,
-              url: `https://github.com/${source.repository}/releases/tag/${latest.tag_name}`,
-              notes: (latest.body ?? "").slice(0, 40_000),
-              securityNotes: (latest.body ?? "")
-                .split("\n")
-                .filter((line) => /security|vulnerab|CVE-|GHSA-/i.test(line))
-                .slice(0, 30)
-                .map((line) => line.slice(0, 1000)),
-            };
-            result.checkedAt = new Date().toISOString();
-            result.releaseError = null;
-          } catch {
-            result.releaseError =
-              "Official releases unavailable. Retry the check before preparing an update.";
-          }
-          try {
-            const advisories = decodeAdvisories(
-              await publicGithub(`repos/${source.repository}/security-advisories?per_page=100`),
-            );
-            result.security = {
-              checkedAt: new Date().toISOString(),
-              error:
-                advisories.length === 100
-                  ? "First 100 advisories shown; review GitHub for the full list."
-                  : null,
-              advisories: advisories.map((item) => ({
-                title: item.summary,
-                url: `https://github.com/${source.repository}/security/advisories/${item.ghsa_id}`,
-                fixes: (item.vulnerabilities ?? []).map(
-                  (entry) =>
-                    `${entry.package.name ?? "Package"}: ${entry.patched_versions ? `patched versions ${entry.patched_versions}` : "no patched versions published"}`,
-                ),
-              })),
-            };
-          } catch {
-            result.security = {
-              ...result.security,
-              error: "Public security advisories unavailable. Previous results may be stale.",
-            };
-          }
-        }
-        result.updateAvailable =
-          result.latest !== null && compareVersions(result.latest.tag, source.baseTag) > 0;
         const primaryRoot = NodePath.basename(common) === ".git" ? NodePath.dirname(common) : root;
         const candidateRoot = NodePath.join(
           NodePath.dirname(primaryRoot),

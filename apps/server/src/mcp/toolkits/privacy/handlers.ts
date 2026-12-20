@@ -18,6 +18,7 @@ const privateCaller = Effect.gen(function* () {
     .pipe(
       Effect.mapError(
         () =>
+          // oxlint-disable-next-line t3code/require-error-cause -- the MCP client must only receive the coordinator denial, without private route details
           new OrchestratorMcpFailure({
             code: "capability_denied",
             message:
