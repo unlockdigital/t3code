@@ -4010,20 +4010,22 @@ export const layerWithOptions = (
                 );
               }
             }
-            // A committed switch can replace the projection before its detach effect runs.
-            // The live session still owns the native thread until it unsubscribes it.
-            const loadedProviderThread = currentEntry?.loadedProviderThreadKeyByThread.get(
-              input.threadId,
-            )?.providerThread;
-            if (loadedProviderThread !== undefined) {
+            // A switch can replace the projection before detach. The adapter and projection
+            // can also use different record IDs for the same native thread in this session.
+            const handoff = input.handoffProviderThread;
+            const loaded = currentEntry?.loadedProviderThreadKeyByThread.get(input.threadId);
+            if (
+              loaded !== undefined &&
+              (handoff === undefined || !isLoadKeyFor(loaded.key, handoff)) &&
+              !detachedProviderThreads.some((thread) => isLoadKeyFor(loaded.key, thread))
+            ) {
               detachedProviderThreads = [
                 ...detachedProviderThreads.filter(
-                  (thread) => thread.id !== loadedProviderThread.id,
+                  (thread) => thread.id !== loaded.providerThread.id,
                 ),
-                loadedProviderThread,
+                loaded.providerThread,
               ];
             }
-            const handoff = input.handoffProviderThread;
             // Keep the source attached until it confirms release so a retry can still find it.
             if (handoff?.nativeThreadRef != null) {
               yield* threadAttachment.withLock(

@@ -146,6 +146,7 @@ const browserTestProject = {
       "entities",
       "dompurify",
       "jszip",
+      "jszip/dist/jszip.min.js",
       "pdfjs-dist",
       "sql.js",
       "tiff",

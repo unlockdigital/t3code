@@ -39,6 +39,9 @@ describe("Spec: Selection Restart & Account Switches", () => {
       // outbox retry opens the replacement session cleanly and completes the run.
       Story.when(Thread.restart(t1, "second", { modelSelection: modelB })),
       Story.turnInterrupts(t1),
+      // The replacement owns the projection already. The old session still has to release its load.
+      Story.call(Provider.unloadThread, { threadId: t1 }),
+      Story.succeed(Provider.unloadThread),
       Story.call(Provider.openSession, { threadId: t1, model: modelB.model }),
       Story.fail(Provider.openSession, Provider.openSessionError("simulated open failure")),
       Story.advance("10 seconds"),

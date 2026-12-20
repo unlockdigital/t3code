@@ -203,12 +203,12 @@ it.layer(NodeServices.layer)("build-npm-launcher", (it) => {
         const ipcServer = path.join(home, "runtime/versions", VERSION, "t3");
         yield* fs.writeFileString(
           ipcServer,
-          `#!${process.execPath}\nprocess.on("SIGTERM", () => process.exit(23));\nprocess.on("message", (m) => process.send({ reply: m }));\nprocess.send({ args: process.argv.slice(2) });\n`,
+          `#!/usr/bin/env node\nprocess.on("SIGTERM", () => process.exit(23));\nprocess.on("message", (m) => process.send({ reply: m }));\nprocess.send({ args: process.argv.slice(2) });\n`,
         );
         const legacy = NodeChildProcess.fork(
           path.join(packageDir, "dist/bin.mjs"),
           ["__service-preflight", "a b"],
-          { env, silent: true },
+          { env: { ...env, PATH: `${path.dirname(process.execPath)}:${env.PATH}` }, silent: true },
         );
         yield* Effect.promise(async () => {
           assert.deepStrictEqual((await NodeEvents.EventEmitter.once(legacy, "message"))[0], {
