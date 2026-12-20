@@ -326,6 +326,39 @@ it("rebuilds the template from this checkout and sends a child T3's task prompt"
   assert.notEqual(prompt?.text, childCase.prompt);
 });
 
+it("replays a prior external MCP call without advertising that server to Claude", () => {
+  const feedback = NodeFS.readFileSync(
+    new URL("./cases/agent-feedback.ndjson", import.meta.url),
+    "utf8",
+  )
+    .trim()
+    .split("\n")
+    .map((line) => decodeDeviceCase(line))
+    .find((c) => c.id === "feedback-auto-other-mcp-guard")!;
+  const base = buildBase(template, { model: "claude-sonnet-5-5", keepUserInstructions: false });
+  const sample = makeSample(feedback, base);
+  const blocks = buildMessages(sample).flatMap((message) => message.content);
+  const call = blocks.find((block) => block.name === "mcp__linear__get_issue");
+  assert.isDefined(call);
+  assert.deepEqual(call.input, { id: "ENG-142" });
+  const result = blocks.find((block) => block.tool_use_id === call.id);
+  assert.include(String(result?.content), "502 Bad Gateway");
+  assert.notInclude(
+    sample.tools.map(({ name }) => name),
+    call.name,
+  );
+  for (const tool of ["unknown_tool", "mcp__t3-code__typo", "mcp__t3_code__typo"]) {
+    const setup = {
+      ...feedback.setup,
+      priorTurns: [{ role: "assistant" as const, toolCalls: [{ tool, input: {}, result: "" }] }],
+    };
+    assert.throws(
+      () => buildMessages(makeSample({ ...feedback, setup }, base)),
+      /unknown prior tool/,
+    );
+  }
+});
+
 it("answers simple mocked commands itself and gives the simulator the sample's history", () => {
   const sample = makeSample(
     childCase,

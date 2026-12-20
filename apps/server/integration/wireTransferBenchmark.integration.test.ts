@@ -189,6 +189,10 @@ import * as SecretCheck from "../src/secrets/SecretCheck.ts";
 import * as SecretRequests from "../src/secrets/SecretRequests.ts";
 import * as ServerLifecycleEvents from "../src/serverLifecycleEvents.ts";
 import * as ServerRuntimeStartup from "../src/serverRuntimeStartup.ts";
+import * as AccountRoutingService from "../src/provider/AccountRoutingService.ts";
+import * as PrivateHelpers from "../src/privacy/PrivateHelpers.ts";
+import * as ProjectBriefService from "../src/project/ProjectBriefService.ts";
+import * as ProviderBilling from "../src/provider/ProviderBilling.ts";
 import * as ServerSettings from "../src/serverSettings.ts";
 import * as BuiltInDrivers from "../src/sourceControl/builtInDrivers.ts";
 import * as SourceControlDiscovery from "../src/sourceControl/SourceControlDiscovery.ts";
@@ -1307,6 +1311,10 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
       );
 
       const layerUnusedServices = Layer.mergeAll(
+        Layer.mock(AccountRoutingService.AccountRoutingService)({}),
+        Layer.mock(PrivateHelpers.PrivateHelpers)({}),
+        Layer.mock(ProjectBriefService.ProjectBriefService)({}),
+        Layer.mock(ProviderBilling.ProviderBilling)({}),
         Layer.mock(BuiltInDrivers.SourceControlDrivers)({ kinds: [], loaded: () => [] }),
         Layer.mock(DocumentText.DocumentText)({}),
         Layer.mock(ServerSecretStore.ServerSecretStore)({}),
@@ -1321,7 +1329,9 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
         Layer.mock(AcpRegistrySessions.AcpRegistrySessions)({}),
         Layer.mock(AgentSessionImporter.AgentSessionImporter)({}),
         Layer.mock(AgentSessionScanner.AgentSessionScanner)({}),
-        Layer.mock(AnalyticsService.AnalyticsService)({
+        Layer.succeed(AnalyticsService.AnalyticsService, {
+          enabled: Effect.succeed(false),
+          flush: Effect.void,
           record: () => Effect.succeed(false),
           recordOwners: () => Effect.void,
         }),

@@ -1,5 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off
-// Local Git fixtures exercise actual merges and worktree removal without network or app state.
+// oxlint-disable effecttsgo/node-builtin-import -- Local Git fixtures exercise actual merges and worktree removal without network or app state.
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFSP from "node:fs/promises";
 import * as NodeOS from "node:os";

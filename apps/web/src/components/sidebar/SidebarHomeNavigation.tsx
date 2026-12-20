@@ -1,3 +1,4 @@
+import { T } from "gt-react";
 import { SidebarAgentNavigation } from "./SidebarAgentNavigation";
 import { Link, useLocation } from "@tanstack/react-router";
 import { HouseIcon } from "lucide-react";
@@ -8,14 +9,16 @@ export function SidebarHomeNavigation() {
   const active = useLocation({ select: (location) => location.pathname === "/home" });
   return (
     <>
-      <SidebarMenu>
+      <SidebarMenu className="not-pointer-fine:mt-2">
         <SidebarMenuItem>
           <SidebarMenuButton
             render={<Link to="/home" onClick={() => setOpenMobile(false)} />}
             isActive={active}
           >
             <HouseIcon />
-            <span>Home</span>
+            <span>
+              <T>Home</T>
+            </span>
           </SidebarMenuButton>
         </SidebarMenuItem>
       </SidebarMenu>

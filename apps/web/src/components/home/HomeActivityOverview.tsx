@@ -1,4 +1,4 @@
-import { msg, T, useGT, useMessages } from "gt-react";
+import { msg, T, useGT, useMessages, plural, part } from "gt-react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import {
   ActivityIcon,
@@ -212,7 +212,7 @@ export function HomeActivityOverview({
           {children}
         </div>
         <p className="text-xs text-muted-foreground">
-          {connected} {connected === 1 ? "environment" : "environments"} connected
+          {gt`${plural({ count: connected }, { one: part`${{ count: connected }} environment connected`, other: part`${{ count: connected }} environments connected` })}`}
         </p>
       </div>
       <div className="grid grid-cols-2 gap-y-4 rounded-xl border border-border/60 bg-muted/20 py-4 sm:grid-cols-4 sm:divide-x">
@@ -274,7 +274,7 @@ export function HomeActivityOverview({
                           scopedProjectKey(
                             scopeProjectRef(row.thread.environmentId, row.thread.projectId),
                           ),
-                        ) ?? "Project"
+                        ) ?? gt`Project`
                       }
                       environment={environment?.label ?? row.thread.environmentId}
                       online={environment?.connection.phase === "connected"}
@@ -293,8 +293,7 @@ export function HomeActivityOverview({
             variant="outline"
             onClick={() => setVisibleCount((count) => count + 24)}
           >
-            <T>Show more threads (</T>
-            {rows.length - visibleCount})
+            {gt`Show more threads (${{ count: rows.length - visibleCount }})`}
           </Button>
         </div>
       )}
@@ -399,7 +398,9 @@ function ActivityRow({
     .flatMap((member) => member.pendingBackgroundTasks)
     .find((task) => task.description)?.description;
   const message = row.thread.source.latestVisibleMessage?.text;
-  const preview = (background ? `Background: ${background}` : message ? `Latest: ${message}` : "")
+  const preview = (
+    background ? gt`Background: ${{ background }}` : message ? gt`Latest: ${{ message }}` : ""
+  )
     .replace(/\s+/g, " ")
     .slice(0, 180);
   const Icon =
@@ -487,7 +488,7 @@ function ActivityRow({
                     </span>
                   ))}
                 </span>
-                <span>{row.agentCount} agents</span>
+                <span>{gt`${{ count: row.agentCount }} agents`}</span>
               </span>
             )}
           </div>

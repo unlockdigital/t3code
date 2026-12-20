@@ -1263,7 +1263,11 @@ export const buildMessages = (sample: Sample) => {
   for (const turn of priorTurns) {
     const calls = (turn.toolCalls ?? []).map((call) => {
       const tool = findTool(base, call.tool);
-      if (tool === undefined) throw new Error(`${testCase.id}: unknown prior tool ${call.tool}.`);
+      // A prior external MCP server can be absent from the captured harness. Replay its
+      // recorded call and result without making a tool available for new calls.
+      if (tool === undefined && (isT3Name(call.tool) || !/^mcp__[\w-]+__[\w-]+$/.test(call.tool))) {
+        throw new Error(`${testCase.id}: unknown prior tool ${call.tool}.`);
+      }
       const builder = isDeviceTool(call.tool)
         ? "withDevices"
         : call.tool === "t3_background_wait"
@@ -1272,12 +1276,18 @@ export const buildMessages = (sample: Sample) => {
       if (call.result === "default" && builder && !sample.priorResults.has(call)) {
         throw new Error(`${testCase.id}: prior ${call.tool} needs T3's result; run ${builder}.`);
       }
-      return { ...call, id: `toolu_prior_${nextId++}`, name: tool.name, tool, prior: call };
+      return {
+        ...call,
+        id: `toolu_prior_${nextId++}`,
+        name: tool?.name ?? call.tool,
+        tool,
+        prior: call,
+      };
     });
     // Prior T3 calls load their schemas first, as in a real deferred session.
-    const unloaded = [...new Set(calls.map((call) => call.tool))].filter(
-      (tool) => !hasTool(tools, tool.name),
-    );
+    const unloaded = [
+      ...new Set(calls.map((call) => call.tool).filter((tool) => tool !== undefined)),
+    ].filter((tool) => !hasTool(tools, tool.name));
     if (unloaded.length > 0 && !base.codex) {
       const id = `toolu_prior_${nextId++}`;
       const query = `select:${unloaded.map((tool) => tool.name).join(",")}`;
@@ -1286,10 +1296,10 @@ export const buildMessages = (sample: Sample) => {
       push("user", loadTools(tools, id, unloaded), text(TOOL_LOADED));
     }
     // One call per step, as most real turns run them.
-    for (const { id, name, input, result, tool, prior } of calls) {
+    for (const { id, name, input, result, prior } of calls) {
       push("assistant", { type: "tool_use", id, name, input });
       const replayed =
-        normalizeToolName(tool.name) === "orchestrator_capabilities"
+        normalizeToolName(name) === "orchestrator_capabilities"
           ? capabilities(sample, result)
           : (sample.priorResults.get(prior) ?? result);
       const answer = toolResult(id, replayed);

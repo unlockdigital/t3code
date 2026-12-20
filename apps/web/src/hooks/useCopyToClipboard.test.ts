@@ -4,7 +4,11 @@ import { EnvironmentId, ThreadId, type ThreadPullRequestLink } from "@t3tools/co
 import { COMPOSER_CONTEXT_CLIPBOARD_MIME } from "@t3tools/shared/composerContextClipboard";
 
 import { toastManager } from "../components/ui/toast";
-import { copyActiveReference, resolveActiveReferenceCopyTarget } from "../lib/copyThreadReference";
+import {
+  copyActiveReference,
+  resolveActiveReferenceCopyTarget,
+  webThreadChipCopyTarget,
+} from "../lib/copyThreadReference";
 import { writePngToClipboard, writeTextToClipboard } from "./useCopyToClipboard";
 
 describe("writeTextToClipboard", () => {
@@ -305,6 +309,27 @@ describe("resolveActiveReferenceCopyTarget", () => {
       description: "Remote thread",
       successTitle: "Thread copied",
     });
+  });
+
+  it("copies through the configured hosted app unless a desktop scheme is active", () => {
+    vi.stubEnv("VITE_HOSTED_APP_URL", "https://preview.t3.codes");
+    try {
+      const target = { activeSurface: null, thread };
+      expect(webThreadChipCopyTarget(threadRef, thread.title, undefined).value).toBe(
+        "https://preview.t3.codes/threads/env-1/thread-1",
+      );
+      expect(webThreadChipCopyTarget(threadRef, thread.title, "t3code-unlock").value).toBe(
+        "t3code-unlock://threads/env-1/thread-1",
+      );
+      expect(resolveActiveReferenceCopyTarget(target)?.value).toBe(
+        "https://preview.t3.codes/threads/env-1/thread-1",
+      );
+      expect(
+        resolveActiveReferenceCopyTarget({ ...target, appScheme: "t3code-unlock" })?.value,
+      ).toBe("t3code-unlock://threads/env-1/thread-1");
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   it("preserves thread and linked PR fallback when the right panel is closed", () => {

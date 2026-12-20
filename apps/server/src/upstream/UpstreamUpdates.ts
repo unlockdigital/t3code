@@ -1,5 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off globalFetch:off
-// This Node adapter keeps subprocess exit codes, output limits, and request deadlines explicit.
+// oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-fetch -- This Node adapter keeps subprocess exit codes, output limits, and request deadlines explicit.
 import * as NodeChildProcess from "node:child_process";
 import * as NodeCrypto from "node:crypto";
 import * as NodeFSP from "node:fs/promises";

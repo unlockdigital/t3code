@@ -23130,6 +23130,9 @@
   "f706aecb14cff5d5": ["Input: ", ["tokens"], ", ", ["cached"], " cached"],
   "4dfea773d58f15a8": ["Input: ", ["tokens"]],
   "a9de1f058a7e1f55": ["Output: ", ["tokens"]],
+  "2d437fb911579366": "Copy thread link",
+  "59325a7ecd5bffb8": "Copy conversation as Markdown",
+  "030786e08fb53f30": "Copy agent handoff",
   "85ed9060823f6214": "Source build: review releases and prepare fork updates in Settings → Upstream Updates.",
   "c881454a44fd0334": "Source Updates",
   "41db5e5c2d7aa34e": "Thread link",
@@ -23137,14 +23140,20 @@
   "ffd8e0b557c6f5af": "Agent handoff",
   "d4b2293c80d302ed": "Local agent handoff copied",
   "6375777b553bde10": "Conversation copied as Markdown",
-  "2b20bbbab99c11ec": "{attachmentCount} attached files shared on the source computer. {unavailableCount} unavailable; details are in the transcript.",
-  "34ff4085ac9ae784": "{attachmentCount} attached files shared on the source computer.",
+  "9ae518f5ce310b68": [
+    ["attachmentCount"],
+    " attached files shared on the source computer. ",
+    ["unavailableCount"],
+    " unavailable. Details are in the transcript."
+  ],
+  "3402a66d7e0f1c8c": [["attachmentCount"], " attached files shared on the source computer."],
   "76639989203f1b54": "Delete shared copy",
   "2332a9489099a258": "Thread link copied",
   "bf5bd5e30eec848c": "Conversation snapshot copied",
   "3ea0e89720703fb1": "Text snapshot copied. Attachment sharing requires operate permission on the source host.",
   "a0a3f411ecf4c3df": "Text snapshot copied. Local attachment sharing requires an updated source host.",
   "10683c40bc52ffa2": "Could not copy thread context",
+  "ca749b12449e9284": "Home",
   "7023a9cdfbf058ea": "Upstream Updates",
   "84655b8771a42d97": "Private controls",
   "469a7c73b6d5fa1b": "Private + helpers",
@@ -23170,6 +23179,19 @@
   "135ecf453ba01d12": "Read and resting",
   "5dcb2bf67dc8f743": "Thread action failed",
   "8d8b54b22ceaf92b": "Try opening the thread menu again.",
+  "76965be7279ceea1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " environment connected"],
+        "other": [["count"], " environments connected"]
+      }
+    ]
+  ],
+  "7a9a0383b89c6eee": ["Show more threads (", ["count"], ")"],
+  "81120ca1a8a40c15": ["Background: ", ["background"]],
+  "835c356a6f56912a": ["Latest: ", ["message"]],
   "7db6040b4f19918c": "Unread completion",
   "fbac702df37ac2ed": [
     "Known roster: ",
@@ -23178,6 +23200,7 @@
     ["nativeAgentCount"],
     " additional provider-reported background agents"
   ],
+  "6d6b72a4d8c3eac4": [["count"], " agents"],
   "e923a6e6d8941b50": "Elapsed time for the latest task",
   "18b23c908184dc8f": ["Last known status: ", ["label"]],
   "0e0e701273e69452": "Last known",
@@ -23186,7 +23209,6 @@
   "48ace21b35fa9ae6": "Offline environments retain their last known activity.",
   "c1d3193d43c80dbf": "A quiet workspace",
   "b5ce423adb42dfe2": "Your threads appear here as you work. Start a new thread to get going.",
-  "b70f9f5cdff580bd": "Show more threads (",
   "6a8aef7149b94e0b": "Viewing Home preserves unread activity. Opening a thread marks it read as usual.",
   "4abb0695a24093cd": "Could not start a thread",
   "84fb10130918eec0": "Try creating the thread again.",
@@ -23230,7 +23252,7 @@
   "2e951b8d65c88266": "Official security advisories",
   "8fce2834b36d7ea6": "Fork Dependabot alerts",
   "f5e0a615f2e0ac36": "Dependabot data is available through GitHub sign-in. This panel checks public upstream advisories. Review advisory fixed versions and release notes for available fixes; deployed-runtime applicability requires separate assessment.",
-  "91a06a2c107b0b24": "Security mentions in official",
+  "5afe59e571a9d1a8": "Security mentions in the official release notes for",
   "73ed8b7b48088794": "No security mentions found in these release notes. Review public advisories separately.",
   "006809e338bd188a": "Official",
   "8bca686f4e04274a": "release notes (GitHub release evidence):",

@@ -1,6 +1,8 @@
 import { expect, it, vi } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
 import {
+  DEFAULT_SERVER_SETTINGS,
+  type ServerSettings,
   EnvironmentId,
   ProviderDriverKind,
   ProviderInstanceId,
@@ -10,12 +12,10 @@ import {
 } from "@t3tools/contracts";
 import { RegistryProvider } from "@effect/atom-react";
 import { Atom } from "effect/reactivity";
-import { DEFAULT_SERVER_SETTINGS, type ServerSettings } from "@t3tools/contracts";
 import { serverEnvironment } from "../../state/server";
 import { environmentProjects } from "../../state/projects";
-import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import { useSyncExternalStore } from "react";
-import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+import { scopeProjectRef, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { act, render, fakeTimers } from "../../../test/render";
 import { makeThreadFixture } from "../../test-fixtures";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";

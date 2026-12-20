@@ -224,7 +224,7 @@ function UpstreamEnvironmentPanel({ environmentId }: { readonly environmentId: E
               {status.latest && (
                 <>
                   <p>
-                    <T>Security mentions in official</T> {status.latest.tag} notes:
+                    <T>Security mentions in the official release notes for</T> {status.latest.tag}
                   </p>
                   {status.latest.securityNotes.length === 0 ? (
                     <p>

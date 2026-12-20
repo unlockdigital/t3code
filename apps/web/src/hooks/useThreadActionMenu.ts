@@ -35,12 +35,11 @@ import {
 } from "../components/threadActionMenu.logic";
 import { titleRegenerationToast } from "../components/threadTitleRegenerationToast";
 import { stackedThreadToast, toastManager } from "../components/ui/toast";
-import { copyThreadReference } from "../lib/copyThreadReference";
+import { copyThreadReference, webThreadChipCopyTarget } from "../lib/copyThreadReference";
 import { popOutThread } from "../threadPopoutActions";
 import { closeThreadPopout, isThreadPoppedOut, threadPopoutsSupported } from "../threadPopoutStore";
 import { buildThreadRouteParams } from "../threadRoutes";
 import { m } from "../i18n/messages";
-import { threadChipCopyTarget } from "@t3tools/client-runtime/thread-reference";
 import { threadCanStartHandoff } from "@t3tools/client-runtime/state/peerLinks";
 import { openThreadWorkspaceDialog, readCanMoveThreadWorkspace } from "../state/threadWorkspace";
 import { openThreadHandoffDialog, readCanMoveThreads } from "../state/threadHandoff";
@@ -58,7 +57,6 @@ import { readLocalApi } from "../localApi";
 import { settleAndAdvance, snoozeAndAdvance } from "../settleAndAdvance";
 import { APP_LINK_SCHEME } from "~/branding";
 import { useThreadContextCopy } from "./useThreadContextCopy";
-import { configuredHostedAppUrl } from "../hostedPairing";
 import {
   deriveLogicalProjectKeyFromSettings,
   derivePhysicalProjectKey,
@@ -380,12 +378,7 @@ export function useThreadActionMenu(input?: ThreadMenuTarget) {
           return;
         case "copy-thread":
           void copyThreadReference(
-            threadChipCopyTarget(
-              threadRef,
-              thread.title,
-              APP_LINK_SCHEME ?? configuredHostedAppUrl(),
-              m,
-            ),
+            webThreadChipCopyTarget(threadRef, thread.title, APP_LINK_SCHEME),
           );
           return;
         case "copy-thread-link":

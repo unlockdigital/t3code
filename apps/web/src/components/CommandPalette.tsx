@@ -1,4 +1,3 @@
-import { HouseIcon } from "lucide-react";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { msg, T, useGT, useMessages, Var } from "gt-react";
 import { m, type MessageResolver } from "../i18n/messages";
@@ -75,6 +74,7 @@ import {
   FolderGit2Icon,
   FolderIcon,
   FolderPlusIcon,
+  HouseIcon,
   MessageSquareDashedIcon,
   LinkIcon,
   MessageSquareIcon,
@@ -1555,7 +1555,7 @@ function OpenCommandPaletteDialog(props: {
   actionItems.push({
     kind: "action",
     value: "action:home",
-    title: "Home",
+    title: gt`Home`,
     searchTerms: ["home", "overview", "background", "leave chat"],
     icon: <HouseIcon className={ITEM_ICON_CLASS} />,
     run: async () => {
@@ -1752,9 +1752,9 @@ function OpenCommandPaletteDialog(props: {
   if (activeThread != null) {
     const target = scopeThreadRef(activeThread.environmentId, activeThread.id);
     for (const [format, title] of [
-      ["link", "Copy thread link"],
-      ["markdown", "Copy conversation as Markdown"],
-      ["handoff", "Copy agent handoff"],
+      ["link", gt`Copy thread link`],
+      ["markdown", gt`Copy conversation as Markdown`],
+      ["handoff", gt`Copy agent handoff`],
     ] as const) {
       actionItems.push({
         kind: "action",

@@ -1357,8 +1357,7 @@ export function resolveThreadStatusPill(input: {
     };
   }
 
-  if (thread.runtime?.status === "running" && thread.blockedOnThreadWait === true)
-    return waitingOnAgents;
+  if (blockedOnAgents) return waitingOnAgents;
 
   // A failed run goes to the inbox even while background work holds the thread.
   if (hasUnseenRunFailure(thread)) {
