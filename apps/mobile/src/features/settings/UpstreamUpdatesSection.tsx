@@ -46,11 +46,11 @@ export function UpstreamUpdatesSection({
     if (allowed) restore();
   }, [allowed]);
   return (
-    <SettingsSection title={gt("Upstream Updates")}>
+    <SettingsSection title={gt`Upstream Updates`}>
       <SettingsActionRow
         icon="arrow.clockwise"
-        label={gt("Check upstream")}
-        description={gt("Check the latest official stable release and public security advisories.")}
+        label={gt`Check upstream`}
+        description={gt`Check the latest official stable release and public security advisories.`}
         disabled={!allowed || busy}
         loading={busy}
         onPress={() => void run({ action: "refresh" })}
@@ -69,14 +69,14 @@ export function UpstreamUpdatesSection({
               )}
             </Text>
             <Text className="text-sm text-foreground-muted">
-              <T>Checked:</T> {status.checkedAt ?? gt("Never")} ·{" "}
+              <T>Checked:</T> {status.checkedAt ?? gt`Never`} ·{" "}
               {status.releaseError
-                ? gt("Check failed")
+                ? gt`Check failed`
                 : status.latest
                   ? status.updateAvailable
-                    ? gt("New upstream release: {tag}", { tag: status.latest.tag })
-                    : gt("Upstream base is current")
-                  : gt("Check upstream to see releases")}
+                    ? gt`New upstream release: ${status.latest.tag}`
+                    : gt`Upstream base is current`
+                  : gt`Check upstream to see releases`}
             </Text>
             {status.releaseError && (
               <Text className="text-sm text-danger-foreground">{status.releaseError}</Text>
@@ -88,19 +88,15 @@ export function UpstreamUpdatesSection({
             )}
             <Text className="text-sm text-foreground-muted">
               {status.readOnly
-                ? gt(
-                    "Fork updates are installed manually. Prepare candidates from a fork source checkout.",
-                  )
-                : gt(
-                    "Candidates await verification and manual integration. The current app keeps running.",
-                  )}
+                ? gt`Fork updates are installed manually. Prepare candidates from a fork source checkout.`
+                : gt`Candidates await verification and manual integration. The current app keeps running.`}
             </Text>
             <Text className="text-sm text-foreground-muted">
-              <T>Public advisory check:</T> {status.security.checkedAt ?? gt("Never")}.{" "}
+              <T>Public advisory check:</T> {status.security.checkedAt ?? gt`Never`}.{" "}
               {status.security.error ??
                 (status.security.checkedAt && status.security.advisories.length === 0
-                  ? gt("Successfully checked: no published upstream advisories returned.")
-                  : gt("Review published advisories below."))}
+                  ? gt`Successfully checked: no published upstream advisories returned.`
+                  : gt`Review published advisories below.`)}
             </Text>
             <Text className="text-sm text-foreground-muted">
               <T>
@@ -117,14 +113,14 @@ export function UpstreamUpdatesSection({
           {status.latest && (
             <SettingsActionRow
               icon="link"
-              label={gt("{tag} release notes", { tag: status.latest.tag })}
+              label={gt`${status.latest.tag} release notes`}
               onPress={() => void Linking.openURL(status.latest!.url).catch(() => undefined)}
             />
           )}
           {status.readOnly ? (
             <SettingsActionRow
               icon="link"
-              label={gt("Unlock Digital releases")}
+              label={gt`Unlock Digital releases`}
               onPress={() =>
                 void Linking.openURL(`https://github.com/${status.fork}/releases`).catch(
                   () => undefined,
@@ -134,7 +130,7 @@ export function UpstreamUpdatesSection({
           ) : (
             <SettingsActionRow
               icon="arrow.up.circle"
-              label={gt("Prepare update candidate")}
+              label={gt`Prepare update candidate`}
               disabled={
                 !allowed || busy || status.dirty || !status.updateAvailable || !!status.releaseError
               }
@@ -157,7 +153,7 @@ export function UpstreamUpdatesSection({
           ))}
           <SettingsActionRow
             icon="link"
-            label={gt("Fork Dependabot alerts")}
+            label={gt`Fork Dependabot alerts`}
             onPress={() =>
               void Linking.openURL(`https://github.com/${status.fork}/security/dependabot`).catch(
                 () => undefined,
@@ -166,7 +162,7 @@ export function UpstreamUpdatesSection({
           />
           <SettingsActionRow
             icon="link"
-            label={gt("Official security advisories")}
+            label={gt`Official security advisories`}
             onPress={() =>
               void Linking.openURL(
                 `https://github.com/${status.repository}/security/advisories`,
@@ -176,7 +172,7 @@ export function UpstreamUpdatesSection({
           {!status.readOnly && (
             <SettingsActionRow
               icon="arrow.clockwise"
-              label={gt("Reload saved candidates")}
+              label={gt`Reload saved candidates`}
               disabled={!allowed || busy}
               onPress={() => void run({ action: "read" })}
             />
@@ -202,7 +198,7 @@ export function UpstreamUpdatesSection({
                 </View>
                 <SettingsActionRow
                   icon="trash"
-                  label={gt("Clean up unused candidate")}
+                  label={gt`Clean up unused candidate`}
                   disabled={!allowed || busy || candidate.status !== "clean"}
                   onPress={() => void run({ action: "cleanup", candidateId: candidate.id })}
                 />

@@ -20,13 +20,11 @@ export function UpstreamUpdatesSettings() {
         <UpstreamEnvironmentPanel key={environmentId} environmentId={environmentId} />
       ) : (
         <SettingsRow
-          title={gt("Upstream Updates")}
+          title={gt`Upstream Updates`}
           description={
             environmentId
-              ? gt("This environment needs a server build that supports upstream checks.")
-              : gt(
-                  "Select one environment in the Settings filter to review its source releases and prepared candidates.",
-                )
+              ? gt`This environment needs a server build that supports upstream checks.`
+              : gt`Select one environment in the Settings filter to review its source releases and prepared candidates.`
           }
         />
       )}
@@ -68,10 +66,8 @@ function UpstreamEnvironmentPanel({ environmentId }: { readonly environmentId: E
   return (
     <div className="space-y-3">
       <SettingsRow
-        title={gt("Upstream Updates")}
-        description={gt(
-          "Compare this environment’s upstream base with the latest official stable release and review public security advisories.",
-        )}
+        title={gt`Upstream Updates`}
+        description={gt`Compare this environment’s upstream base with the latest official stable release and review public security advisories.`}
         control={
           <Button
             size="sm"
@@ -79,7 +75,7 @@ function UpstreamEnvironmentPanel({ environmentId }: { readonly environmentId: E
             disabled={!allowed || busy}
             onClick={() => void run({ action: "refresh" })}
           >
-            {busy ? gt("Working…") : gt("Check upstream")}
+            {busy ? gt`Working…` : gt`Check upstream`}
           </Button>
         }
       />
@@ -101,7 +97,7 @@ function UpstreamEnvironmentPanel({ environmentId }: { readonly environmentId: E
             )}
           </p>
           <p role="status">
-            <T>Last successful release check:</T> {status.checkedAt ?? gt("Never")}
+            <T>Last successful release check:</T> {status.checkedAt ?? gt`Never`}
           </p>
           {status.releaseError && <p role="alert">{status.releaseError}</p>}
           {status.latest && (
@@ -114,8 +110,8 @@ function UpstreamEnvironmentPanel({ environmentId }: { readonly environmentId: E
                   {" "}
                   ·{" "}
                   {status.updateAvailable
-                    ? gt("Newer upstream release available")
-                    : gt("Upstream base is current")}
+                    ? gt`Newer upstream release available`
+                    : gt`Upstream base is current`}
                 </>
               )}
             </p>
@@ -178,7 +174,7 @@ function UpstreamEnvironmentPanel({ environmentId }: { readonly environmentId: E
             </summary>
             <div className="space-y-2 py-2">
               <p>
-                <T>Public advisories checked:</T> {status.security.checkedAt ?? gt("Never")}
+                <T>Public advisories checked:</T> {status.security.checkedAt ?? gt`Never`}
               </p>
               {status.security.error ? (
                 <p role="alert">{status.security.error}</p>

@@ -18,7 +18,12 @@ const INVALID_PAGE_ERRORS = new Set([
 
 const toFailure = (error: { readonly _tag: string; readonly message: string }) =>
   new OrchestratorMcpFailure({
-    code: INVALID_PAGE_ERRORS.has(error._tag) ? "invalid_request" : "orchestration_error",
+    code:
+      error._tag === "HtmlRenderLocalImagesDeniedError"
+        ? "capability_denied"
+        : INVALID_PAGE_ERRORS.has(error._tag)
+          ? "invalid_request"
+          : "orchestration_error",
     message: error.message,
   });
 
@@ -31,14 +36,17 @@ const requireHtmlAccess = McpInvocationContext.requireThreadMcpCapability("previ
       }),
   ),
 );
-// The server reads the file for the caller, so only a thread that reads files without asking may
-// pass a path; a supervised thread passes the HTML its provider already let it read.
+// The server reads the file, and each local image the page names, for the caller, so only a thread
+// that reads files without asking may pass a path or name a local image; a supervised thread
+// passes the HTML and image data its provider already let it read.
 const pageSource = Effect.fn("HtmlToolkit.pageSource")(function* (input: {
   readonly html?: string | undefined;
   readonly path?: string | undefined;
 }) {
+  const { limits } = yield* loadCaller();
+  const localImages = limits.runtimeMode === "full-access";
   if (input.html !== undefined && input.path === undefined) {
-    return { html: input.html } satisfies HtmlRender.HtmlRenderSource;
+    return { html: input.html, localImages };
   }
   if (input.path === undefined || input.html !== undefined) {
     return yield* new OrchestratorMcpFailure({
@@ -46,14 +54,13 @@ const pageSource = Effect.fn("HtmlToolkit.pageSource")(function* (input: {
       message: "Pass exactly one of html or path.",
     });
   }
-  const { limits } = yield* loadCaller();
-  if (limits.runtimeMode !== "full-access") {
+  if (!localImages) {
     return yield* new OrchestratorMcpFailure({
       code: "capability_denied",
       message: "Pass html instead of path: only full-access threads may pass a path.",
     });
   }
-  return { path: input.path } satisfies HtmlRender.HtmlRenderSource;
+  return { path: input.path, localImages };
 });
 
 const handlers = {
@@ -61,10 +68,16 @@ const handlers = {
   html_preview: McpToolAccess.readsAsCaller((input) =>
     Effect.gen(function* () {
       yield* requireHtmlAccess;
+      const scope = yield* McpInvocationContext.McpInvocationContext;
       const htmlRender = yield* HtmlRender.HtmlRender;
       const source = yield* pageSource(input);
       const { png, ...preview } = yield* htmlRender
-        .preview({ ...source, width: input.width, appearance: input.appearance })
+        .preview({
+          ...source,
+          threadId: scope.thread?.threadId,
+          width: input.width,
+          appearance: input.appearance,
+        })
         .pipe(Effect.mapError(toFailure));
       return {
         ...preview,

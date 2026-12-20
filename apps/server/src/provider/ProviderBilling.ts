@@ -43,6 +43,7 @@ const make = Effect.gen(function* () {
     input: ProviderConnectTinfoilBillingInput,
   ) {
     const current = yield* settings.getSettings.pipe(
+      Effect.tapError(() => Effect.logDebug("ProviderBillingError", { reason: "saveFailed" })),
       Effect.mapError(() => new ProviderBillingError({ reason: "saveFailed" })),
     );
     const instance = current.providerInstances[input.instanceId];
@@ -55,11 +56,12 @@ const make = Effect.gen(function* () {
     ) {
       return yield* new ProviderBillingError({ reason: "unsupportedConnection" });
     }
-    const key = (yield* secrets
-      .consume({ ref: input.secretRef, projectId: input.projectId })
-      .pipe(
-        Effect.mapError(() => new ProviderBillingError({ reason: "secretUnavailable" })),
-      )).trim();
+    const key = (yield* secrets.consume({ ref: input.secretRef, projectId: input.projectId }).pipe(
+      Effect.tapError(() =>
+        Effect.logDebug("ProviderBillingError", { reason: "secretUnavailable" }),
+      ),
+      Effect.mapError(() => new ProviderBillingError({ reason: "secretUnavailable" })),
+    )).trim();
     if (!key.startsWith("admin_") || key.length > 1024 || /\s/.test(key))
       return yield* new ProviderBillingError({ reason: "invalidKey" });
     yield* settings
@@ -71,13 +73,17 @@ const make = Effect.gen(function* () {
           config: { ...(instance.config as Record<string, unknown>), tinfoilAdminKey: key },
         },
       })
-      .pipe(Effect.mapError(() => new ProviderBillingError({ reason: "saveFailed" })));
+      .pipe(
+        Effect.tapError(() => Effect.logDebug("ProviderBillingError", { reason: "saveFailed" })),
+        Effect.mapError(() => new ProviderBillingError({ reason: "saveFailed" })),
+      );
     return { configured: true };
   });
   const configureClaude = Effect.fn("ProviderBilling.configureClaude")(function* (
     input: ProviderConfigureClaudeBillingInput,
   ) {
     const current = yield* settings.getSettings.pipe(
+      Effect.tapError(() => Effect.logDebug("ProviderBillingError", { reason: "saveFailed" })),
       Effect.mapError(() => new ProviderBillingError({ reason: "saveFailed" })),
     );
     const instance = current.providerInstances[input.instanceId];
@@ -92,9 +98,12 @@ const make = Effect.gen(function* () {
       );
       if (provider?.auth.type !== "apiKey" || provider.auth.status !== "authenticated")
         return yield* new ProviderBillingError({ reason: "unsupportedConnection" });
-      const credits = yield* billingBrowser.value
-        .read(input.connection)
-        .pipe(Effect.mapError(() => new ProviderBillingError({ reason: "billingUnavailable" })));
+      const credits = yield* billingBrowser.value.read(input.connection).pipe(
+        Effect.tapError(() =>
+          Effect.logDebug("ProviderBillingError", { reason: "billingUnavailable" }),
+        ),
+        Effect.mapError(() => new ProviderBillingError({ reason: "billingUnavailable" })),
+      );
       const checked = claudePlatformCreditsToLimits({ checkedAt: provider.checkedAt, credits });
       if (!checked.prepaidBalance)
         return yield* new ProviderBillingError({ reason: "billingUnavailable" });
@@ -114,7 +123,10 @@ const make = Effect.gen(function* () {
         instanceId: input.instanceId,
         instance: { ...instance, config },
       })
-      .pipe(Effect.mapError(() => new ProviderBillingError({ reason: "saveFailed" })));
+      .pipe(
+        Effect.tapError(() => Effect.logDebug("ProviderBillingError", { reason: "saveFailed" })),
+        Effect.mapError(() => new ProviderBillingError({ reason: "saveFailed" })),
+      );
     return { configured: input.connection !== null };
   });
   return ProviderBilling.of({ connectTinfoil, configureClaude });

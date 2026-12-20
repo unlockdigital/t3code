@@ -82,58 +82,58 @@ export const deriveProviderInstanceConfigMap = (
   return merged as ProviderInstanceConfigMap;
 };
 
-export const DEV_REPLAY_INSTANCE_ID = ProviderInstanceId.make("devReplay");
+const DEV_REPLAY_INSTANCE_ID = ProviderInstanceId.make("devReplay");
 
 /**
  * Dev servers run from source keep a free ACP agent that replays recorded turns, so UI checks
  * need no paid model. Bundled servers, such as desktop dev, have no agent script and skip it.
  */
-export const seedDevReplayInstance = Effect.fn(
-  "ProviderInstanceRegistryHydration.seedDevReplayInstance",
-)(function* () {
-  const config = yield* ServerConfig.ServerConfig;
-  if (config.devUrl === undefined) return;
-  const path = yield* Path.Path;
-  const agentPath = yield* path.fromFileUrl(
-    new URL("../../scripts/dev-replay-agent.ts", import.meta.url),
-  );
-  if (!(yield* (yield* FileSystem.FileSystem).exists(agentPath))) return;
-  const commandPath = yield* HostProcess.ExecutablePath;
-  const serverSettings = yield* Settings.ServerSettingsService;
-  const existing = (yield* serverSettings.getSettings).providerInstances[DEV_REPLAY_INSTANCE_ID];
-  const existingConfig = existing?.config as Record<string, unknown> | undefined;
-  // Rewritten only when stale: the node and checkout paths can move.
-  if (
-    existingConfig?.commandPath === commandPath &&
-    (existingConfig.commandArgs as ReadonlyArray<unknown> | undefined)?.[0] === agentPath
-  ) {
-    return;
-  }
-  // Keeps user edits, such as turning the provider off.
-  const instance: ProviderInstanceConfig = {
-    displayName: "Replay (dev)",
-    ...existing,
-    driver: ProviderDriverKind.make("acpRegistry"),
-    config: { ...existingConfig, source: "local", commandPath, commandArgs: [agentPath] },
-  };
-  yield* serverSettings.updateProviderInstance({
-    operation: "upsert",
-    instanceId: DEV_REPLAY_INSTANCE_ID,
-    instance,
-  });
-});
+const seedDevReplayInstance = Effect.fn("ProviderInstanceRegistryHydration.seedDevReplayInstance")(
+  function* () {
+    const config = yield* ServerConfig.ServerConfig;
+    if (config.devUrl === undefined) return;
+    const path = yield* Path.Path;
+    const agentPath = yield* path.fromFileUrl(
+      new URL("../../scripts/dev-replay-agent.ts", import.meta.url),
+    );
+    if (!(yield* (yield* FileSystem.FileSystem).exists(agentPath))) return;
+    const commandPath = yield* HostProcess.ExecutablePath;
+    const serverSettings = yield* Settings.ServerSettingsService;
+    const existing = (yield* serverSettings.getSettings).providerInstances[DEV_REPLAY_INSTANCE_ID];
+    const existingConfig = existing?.config as Record<string, unknown> | undefined;
+    // Rewritten only when stale: the node and checkout paths can move.
+    if (
+      existingConfig?.commandPath === commandPath &&
+      (existingConfig.commandArgs as ReadonlyArray<unknown> | undefined)?.[0] === agentPath
+    ) {
+      return;
+    }
+    // Keeps user edits, such as turning the provider off.
+    const instance: ProviderInstanceConfig = {
+      displayName: "Replay (dev)",
+      ...existing,
+      driver: ProviderDriverKind.make("acpRegistry"),
+      config: { ...existingConfig, source: "local", commandPath, commandArgs: [agentPath] },
+    };
+    yield* serverSettings.updateProviderInstance({
+      operation: "upsert",
+      instanceId: DEV_REPLAY_INSTANCE_ID,
+      instance,
+    });
+  },
+);
 
 // A label is display-only, so only kind and config can change what a vault returns.
 const vaultConfigs = (settings: ServerSettings) =>
   Object.entries(settings.secretProviders).map(([id, { kind, config }]) => [id, kind, config]);
 
 // A host built earlier (for the ACP registry) lacks PortDiscovery; build this one fresh.
-export const providerHostLayer = Layer.fresh(ProviderHostLive.layer);
+const providerHostLayer = Layer.fresh(ProviderHostLive.layer);
 
 export const layerSettingsWatcher = (
   settingsChanges: Stream.Stream<ServerSettings>,
   // The settings the registry was built from: a change queued during startup differs from these.
-  initialSettings?: ServerSettings,
+  initialSettings: ServerSettings | undefined,
 ) =>
   Layer.effectDiscard(
     Effect.gen(function* () {
@@ -147,8 +147,13 @@ export const layerSettingsWatcher = (
             Effect.flatMap((current) => {
               const next = vaultConfigs(current);
               if (NodeUtil.isDeepStrictEqual(secretProviders, next)) return Effect.void;
-              secretProviders = next;
-              return mutator.reloadSecrets();
+              return mutator.reloadSecrets().pipe(
+                Effect.tap(() =>
+                  Effect.sync(() => {
+                    secretProviders = next;
+                  }),
+                ),
+              );
             }),
             Effect.catchCause((cause) =>
               Effect.logError("ProviderInstanceRegistry reconcile failed", cause),
@@ -173,19 +178,22 @@ export const layer: Layer.Layer<
     );
     // Subscribe before the seed read so saves during registry construction are queued.
     const settingsChanges = yield* serverSettings.subscribeChanges;
-    const readCurrentSnapshot = serverSettings.getSettings.pipe(
-      Effect.map((settings) => ({
-        configMap: deriveProviderInstanceConfigMap(settings),
-        secretProviders: settings.secretProviders,
-      })),
-    );
-    const snapshot = yield* readCurrentSnapshot.pipe(
+    const toSnapshot = (settings: ServerSettings) => ({
+      configMap: deriveProviderInstanceConfigMap(settings),
+      secretProviders: settings.secretProviders,
+    });
+    const readCurrentSnapshot = serverSettings.getSettings.pipe(Effect.map(toSnapshot));
+    const initialSettings = yield* serverSettings.getSettings.pipe(
       Effect.catch((error) =>
         Effect.logError("ProviderInstanceRegistry seed settings read failed", {
           operation: error.operation,
-        }).pipe(Effect.as({ configMap: {}, secretProviders: {} })),
+        }).pipe(Effect.as(undefined)),
       ),
     );
+    const snapshot =
+      initialSettings === undefined
+        ? { configMap: {}, secretProviders: {} }
+        : toSnapshot(initialSettings);
 
     // Drivers launch from the host environment, minus launch overrides a policy ignores.
     const hostEnvironment = ManagedProviders.providerHostEnvironment(
@@ -208,7 +216,9 @@ export const layer: Layer.Layer<
       Layer.provide(SecretResolver.layer),
     );
 
-    return layerSettingsWatcher(settingsChanges).pipe(Layer.provideMerge(layerMutable));
+    return layerSettingsWatcher(settingsChanges, initialSettings).pipe(
+      Layer.provideMerge(layerMutable),
+    );
   }),
 ) as Layer.Layer<
   | ProviderInstanceRegistry.ProviderInstanceRegistry

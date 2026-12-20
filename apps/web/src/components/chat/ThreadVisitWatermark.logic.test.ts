@@ -7,10 +7,16 @@ import {
 } from "@tanstack/react-router";
 import { EnvironmentId, ThreadId, RunId } from "@t3tools/contracts";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
-import { isThreadRoutePathname, resolveThreadRouteTarget } from "../../threadRoutes";
+import { resolveThreadRouteTarget } from "../../threadRoutes";
 import { makeThreadFixture } from "../../test-fixtures";
 import { resolveThreadStatusPill } from "../Sidebar.logic";
-import { createThreadVisitTracker } from "./ThreadVisitWatermark.logic";
+import { threadRouteViewingAtom } from "./ThreadVisitWatermark.logic";
+import {
+  createThreadVisitTracker,
+  VISIT_DISPATCH_THROTTLE_MS,
+} from "@t3tools/client-runtime/state/thread-visits";
+import { Atom, AtomRegistry } from "effect/reactivity";
+import * as Effect from "effect/Effect";
 
 const ref = scopeThreadRef(EnvironmentId.make("local"), ThreadId.make("thread"));
 const before = "2026-10-23T10:00:00.000Z";
@@ -35,31 +41,57 @@ async function setup() {
   });
   await router.load();
   const visits: string[] = [];
-  const tracker = createThreadVisitTracker();
+  const registry = AtomRegistry.make();
+  const shell = Atom.make<{
+    environmentId: EnvironmentId;
+    id: ThreadId;
+    updatedAt: string;
+    lastVisitedAt: string;
+    latestRun: { completedAt: string | null };
+  } | null>(null);
+  const tracker = createThreadVisitTracker({
+    threadShellAtom: () => shell,
+    sessionGenerationAtom: () => Atom.make(1),
+    viewingAtom: threadRouteViewingAtom(router, ref),
+    visit: {
+      label: "track-home-visit",
+      run: (_registry, value) => {
+        visits.push(value.input.visitedAt);
+        return Effect.void;
+      },
+    },
+  });
+  const unmount = registry.mount(tracker(ref));
   const schedule = (updatedAt: string, lastVisitedAt = before, completedAt: string | null = null) =>
-    tracker.schedule({
-      threadKey: "local:thread",
+    registry.set(shell, {
+      environmentId: ref.environmentId,
+      id: ref.threadId,
       updatedAt,
       lastVisitedAt,
-      completedAt,
-      isActive: () => isThreadRoutePathname(router.state.location.pathname, ref),
-      dispatch: () => visits.push(updatedAt),
+      latestRun: { completedAt },
     });
-  return { router, schedule, visits, releaseHome };
+  return {
+    router,
+    schedule,
+    visits,
+    releaseHome,
+    unmount,
+    [Symbol.dispose]: () => registry.dispose(),
+  };
 }
 
 describe("thread visit tracking during Home navigation", () => {
   it("keeps delayed progress and a newly completed turn unread while navigation is pending", async () => {
-    const h = await setup();
     vi.useFakeTimers();
     using _timers = { [Symbol.dispose]: () => vi.useRealTimers() };
+    using h = await setup();
     h.schedule(progress);
     h.schedule(completion);
     expect(h.visits).toEqual([progress]);
     const navigation = h.router.navigate({ to: "/home" });
     expect(h.router.state.location.pathname).toBe("/home");
     h.schedule(completion, before, completion);
-    vi.advanceTimersByTime(10_000);
+    vi.advanceTimersByTime(VISIT_DISPATCH_THROTTLE_MS);
     h.schedule(completion, before, completion);
     expect(h.visits).toEqual([progress]);
     h.releaseHome();
@@ -81,7 +113,7 @@ describe("thread visit tracking during Home navigation", () => {
   });
 
   it("retains the completion badge after Home and clears it on an ordinary return", async () => {
-    const h = await setup();
+    using h = await setup();
     h.schedule(progress);
     h.releaseHome();
     await h.router.navigate({ to: "/home" });
@@ -113,7 +145,7 @@ describe("thread visit tracking during Home navigation", () => {
   });
 
   it("keeps visits scoped to the selected environment", async () => {
-    const h = await setup();
+    using h = await setup();
     h.schedule(progress);
     await h.router.navigate({
       to: "/$environmentId/$threadId",
@@ -124,17 +156,19 @@ describe("thread visit tracking during Home navigation", () => {
   });
 
   it("cancels pending visits on cleanup and retains the normal completion fast path", async () => {
-    const h = await setup();
     vi.useFakeTimers();
     using _timers = { [Symbol.dispose]: () => vi.useRealTimers() };
+    using h = await setup();
     h.schedule(progress);
-    const cancel = h.schedule(completion);
-    cancel?.();
-    vi.advanceTimersByTime(10_000);
+    h.schedule(completion);
+    h.unmount();
+    vi.advanceTimersByTime(VISIT_DISPATCH_THROTTLE_MS);
     expect(h.visits).toEqual([progress]);
-    h.schedule(completion, before, completion);
-    expect(h.visits).toEqual([progress, completion]);
-    h.schedule(completion, before, completion);
-    expect(h.visits).toEqual([progress, completion]);
+    using next = await setup();
+    next.schedule(progress);
+    next.schedule(completion, before, completion);
+    expect(next.visits).toEqual([progress, completion]);
+    next.schedule(completion, before, completion);
+    expect(next.visits).toEqual([progress, completion]);
   });
 });

@@ -1,14 +1,20 @@
 import type { EnvironmentId } from "@t3tools/contracts";
-import type { SearchMiddleware } from "@tanstack/react-router";
+import { redirect, type ParsedLocation, type SearchMiddleware } from "@tanstack/react-router";
 
 import { validateSettingsScopeSearch, type SettingsScopeSearch } from "./settingsScope";
+import { movedSettingsPath } from "./settingsSearch";
 
 export function validateSettingsRouteSearch(raw: Record<string, unknown>) {
-  return validateSettingsScopeSearch(
-    typeof raw.environmentId === "string" && raw.machine === undefined && raw.project === undefined
-      ? { ...raw, machine: raw.environmentId }
-      : raw,
-  );
+  const scope = validateSettingsScopeSearch(raw);
+  if (
+    typeof raw.environmentId === "string" &&
+    raw.environmentId.trim().length > 0 &&
+    scope.machine === undefined &&
+    scope.project === undefined
+  ) {
+    return { ...scope, machine: raw.environmentId };
+  }
+  return scope;
 }
 
 const SCOPE_KEYS = [
@@ -29,4 +35,13 @@ export const retainSettingsScope: SearchMiddleware<SettingsScopeSearch> = ({ sea
 
 export function desktopUpstreamSettingsSearch(environmentId: EnvironmentId): SettingsScopeSearch {
   return { machine: environmentId, project: undefined, checkout: undefined };
+}
+
+export function redirectSettingsEntry({ location }: { location: ParsedLocation }) {
+  const pathname = location.pathname.replace(/\/+$/, "");
+  if (pathname === "/settings") {
+    throw redirect({ to: "/settings/general", replace: true });
+  }
+  const moved = movedSettingsPath(pathname, location.hash);
+  if (moved) throw redirect({ to: moved, search: true, hash: true, replace: true });
 }

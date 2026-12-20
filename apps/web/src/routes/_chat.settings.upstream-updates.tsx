@@ -7,7 +7,7 @@ function UpstreamUpdatesRoute() {
   const gt = useGT();
   return (
     <SettingsPageContainer>
-      <SettingsSection title={gt("Upstream Updates")}>
+      <SettingsSection title={gt`Upstream Updates`}>
         <UpstreamUpdatesSettings />
       </SettingsSection>
     </SettingsPageContainer>

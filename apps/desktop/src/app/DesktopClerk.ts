@@ -5,6 +5,7 @@ import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
 
@@ -21,7 +22,6 @@ import * as ElectronProtocol from "../electron/ElectronProtocol.ts";
 import * as ElectronWindow from "../electron/ElectronWindow.ts";
 import * as DesktopUserData from "./DesktopUserData.ts";
 import * as DesktopEnvironment from "./DesktopEnvironment.ts";
-import { openClerkTokenStorage } from "./ClerkTokenStore.ts";
 import * as DesktopWebLinks from "./DesktopWebLinks.ts";
 
 declare const __T3CODE_BUILD_CLERK_PUBLISHABLE_KEY__: string | undefined;
@@ -86,18 +86,13 @@ export const desktopClerkFrontendApiHostname = resolveDesktopClerkFrontendApiHos
 );
 
 function createDesktopClerkBridge(
-  stateDir: string,
+  tokenDirectory: string,
   isDevelopment: boolean,
-  userDataPath: string,
   appVersion: string,
   isPackaged: boolean,
 ) {
   return createClerkBridge({
-    storage: openClerkTokenStorage(
-      stateDir,
-      (directory) => storage({ path: directory }),
-      userDataPath,
-    ),
+    storage: storage({ path: tokenDirectory }),
     manageSingleInstanceLock: false,
     passkeys: true,
     renderer: {
@@ -107,11 +102,15 @@ function createDesktopClerkBridge(
   });
 }
 
+// Matches devSupervisedLaunchFlag in apps/desktop/scripts/dev-electron.mjs.
+const DEV_SUPERVISED_LAUNCH_FLAG = "--t3code-dev-supervised";
+
 /** @public */
 export const make = Effect.gen(function* () {
   const environment = yield* DesktopEnvironment.DesktopEnvironment;
   const electronApp = yield* ElectronApp.ElectronApp;
   const shell = yield* ElectronShell.ElectronShell;
+  const path = yield* Path.Path;
 
   // Must not yield: the bridge registers a scheme Electron rejects once ready.
   const userDataPath = yield* DesktopUserData.resolveUserDataPath(environment);
@@ -149,9 +148,8 @@ export const make = Effect.gen(function* () {
     Effect.try({
       try: () =>
         createDesktopClerkBridge(
-          environment.stateDir,
+          path.resolve(environment.stateDir, "clerk"),
           environment.isDevelopment,
-          userDataPath,
           environment.appVersion,
           environment.isPackaged,
         ),
@@ -260,6 +258,9 @@ export const make = Effect.gen(function* () {
         void runPromise(webLinks.receive(NodeURL.pathToFileURL(path).href));
       });
       handleSecondInstance = (argv) => {
+        // dev-electron.mjs tags its launches. One that lost the single-instance lock to a
+        // window still running must not pull that window forward.
+        if (argv?.includes(DEV_SUPERVISED_LAUNCH_FLAG)) return;
         if (
           argv?.some(
             (value) =>

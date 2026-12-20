@@ -96,10 +96,10 @@ const make = Effect.gen(function* () {
       Effect.map(Hex.encode),
       Effect.mapError(() => refuse("Approval snapshot unavailable.")),
     );
-  const load = Effect.fn("CoordinatorApprovals.load")(function* (input: Target) {
-    const current = yield* settings.getSettings.pipe(
-      Effect.mapError(() => refuse("Approval policy could not be loaded.")),
-    );
+  const load = Effect.fn("CoordinatorApprovals.load")(function* (
+    input: Target,
+    current: { readonly approvalCoordinatorThreadIds: ReadonlyArray<ThreadId> },
+  ) {
     if (!current.approvalCoordinatorThreadIds.includes(input.coordinatorThreadId))
       return yield* refuse("This coordinator has no user-granted approval authority.");
     const parent = yield* threads
@@ -146,7 +146,12 @@ const make = Effect.gen(function* () {
   });
   const read: CoordinatorApprovals["Service"]["read"] = Effect.fn("CoordinatorApprovals.read")(
     function* (input) {
-      const { item } = yield* load(input);
+      const { item } = yield* load(
+        input,
+        yield* settings.getSettings.pipe(
+          Effect.mapError(() => refuse("Approval policy could not be loaded.")),
+        ),
+      );
       return {
         threadId: input.threadId,
         requestId: input.requestId,
@@ -160,51 +165,51 @@ const make = Effect.gen(function* () {
   );
   const approve: CoordinatorApprovals["Service"]["approve"] = Effect.fn(
     "CoordinatorApprovals.approve",
-  )(
-    function* (input) {
-      const { item } = yield* load(input);
-      if (humanOnlyApproval(item)) return yield* refuse("This request requires human review.");
-      if (input.snapshot !== (yield* approvalSnapshot(item)))
-        return yield* refuse("The request changed. Read the current approval before deciding.");
-      if (!input.rationale.trim()) return yield* refuse("An in-scope rationale is required.");
-      const result = yield* threads
-        .dispatch({
-          type: "runtime-request.respond",
-          commandId: CommandId.make(
-            `coordinator-approval:${input.coordinatorThreadId}:${input.requestId}:${input.snapshot}`,
-          ),
-          threadId: input.threadId,
-          requestId: input.requestId,
-          decision: "accept",
-        })
-        .pipe(
-          Effect.mapError(() =>
-            refuse("The approval could not be delivered; read its current state."),
-          ),
-        );
-      yield* Effect.logInfo("Coordinator approved one action", {
-        coordinatorThreadId: input.coordinatorThreadId,
-        threadId: input.threadId,
-        requestId: input.requestId,
-        category: input.category,
-      });
-      return {
-        sequence: result.sequence,
-        reviewerThreadId: input.coordinatorThreadId,
-        decision: "accept" as const,
-        rationale: input.rationale,
-      };
-    },
-    (effect) =>
-      settings
-        .withSettingsSnapshot(() => effect)
-        .pipe(
-          Effect.mapError((error) =>
-            error._tag === "OrchestratorMcpFailure"
-              ? error
-              : refuse("Approval policy could not be locked."),
-          ),
+  )((input) =>
+    settings
+      .withSettingsSnapshot((snapshot) =>
+        Effect.gen(function* () {
+          const { item } = yield* load(input, snapshot);
+          if (humanOnlyApproval(item)) return yield* refuse("This request requires human review.");
+          if (input.snapshot !== (yield* approvalSnapshot(item)))
+            return yield* refuse("The request changed. Read the current approval before deciding.");
+          if (!input.rationale.trim()) return yield* refuse("An in-scope rationale is required.");
+          const result = yield* threads
+            .dispatch({
+              type: "runtime-request.respond",
+              commandId: CommandId.make(
+                `coordinator-approval:${input.coordinatorThreadId}:${input.requestId}:${input.snapshot}`,
+              ),
+              threadId: input.threadId,
+              requestId: input.requestId,
+              decision: "accept",
+            })
+            .pipe(
+              Effect.mapError(() =>
+                refuse("The approval could not be delivered; read its current state."),
+              ),
+            );
+          yield* Effect.logInfo("Coordinator approved one action", {
+            coordinatorThreadId: input.coordinatorThreadId,
+            threadId: input.threadId,
+            requestId: input.requestId,
+            category: input.category,
+          });
+          return {
+            sequence: result.sequence,
+            reviewerThreadId: input.coordinatorThreadId,
+            decision: "accept" as const,
+            rationale: input.rationale,
+          };
+        }),
+      )
+      .pipe(
+        Effect.mapError((error) =>
+          error._tag === "OrchestratorMcpFailure"
+            ? error
+            : refuse("Approval policy could not be locked."),
         ),
+      ),
   );
   return { read, approve };
 });

@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - Offline regression evaluates only embedded URI factories.
+// oxlint-disable effecttsgo/node-builtin-import -- Offline regression evaluates only embedded URI factories.
 import * as NodeAssert from "node:assert/strict";
 import * as NodeFSP from "node:fs/promises";
 import * as NodePath from "node:path";
@@ -6,7 +6,7 @@ import * as NodeVM from "node:vm";
 import { expect, it } from "@effect/vitest";
 import { resolveCursorSdkRoot } from "./dependency-security.ts";
 
-const fastUriRoot = "../../node_modules/.pnpm/fast-uri@3.1.8/node_modules/fast-uri/";
+const fastUriRoot = "../../node_modules/.pnpm/fast-uri@3.1.9/node_modules/fast-uri/";
 
 interface FastUri {
   parse(uri: string): { scheme?: string; error?: string; resourceName?: string };
@@ -53,18 +53,18 @@ function loadWebpackFastUri(source: string): FastUri {
 
 function loadBunFastUri(source: string): FastUri {
   // These factory boundaries match the checksum-pinned Cursor SDK bundle.
-  const loader = source.match(/,b=(\(\$,Z\)=>\(\)=>[^;]+);/)?.[1];
-  const start = source.indexOf("var SQ1=b(");
-  const end = source.indexOf("var U$8=b(", start);
+  const loader = source.match(/var z=(\(e,t\)=>\(\)=>[^;]+);/)?.[1];
+  const start = source.indexOf("var W6t=z(");
+  const end = source.indexOf("var W0r=z(", start);
   NodeAssert.ok(loader && start >= 0 && end > start, "Missing Bun fast-uri factory group");
   return NodeVM.compileFunction(
-    `const b = ${loader};${source.slice(start, end)}\nreturn F$8();`,
+    `const z = ${loader};${source.slice(start, end)}\nreturn H0r();`,
   )() as FastUri;
 }
 
 it.each([
-  ["dist/esm/587.js", loadWebpackFastUri],
-  ["dist/cjs/587.js", loadWebpackFastUri],
+  ["dist/esm/288.js", loadWebpackFastUri],
+  ["dist/cjs/288.js", loadWebpackFastUri],
   ["dist/bundled/index.js", loadBunFastUri],
 ] as const)("rejects encoded schemes in the Cursor SDK %s", async (file, load) => {
   const uri = load(await NodeFSP.readFile(NodePath.join(resolveCursorSdkRoot(), file), "utf8"));

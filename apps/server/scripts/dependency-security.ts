@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// @effect-diagnostics nodeBuiltinImport:off - Offline CLI inspects the lockfile and installed bundles.
+// oxlint-disable effecttsgo/node-builtin-import -- Offline CLI inspects the lockfile and installed bundles.
 import * as NodeCrypto from "node:crypto";
 import * as NodeModule from "node:module";
 import * as NodeFSP from "node:fs/promises";
@@ -138,11 +138,11 @@ export async function checkInstalledClaudeSdk() {
   }
 }
 
-const cursorSdkVersion = "1.3.1";
+const cursorSdkVersion = "1.5.5";
 const cursorSdkHashes = {
-  "dist/cjs/587.js": "b2754f5c2fdf90e6e45b78b8f1d342eb07c904bc06201c0e23fcf7e9c7ccb8df",
-  "dist/esm/587.js": "9164550549529f46cda0edd00a6c5e2502c28d3b1a8763827796c7185fec7d32",
-  "dist/bundled/index.js": "7ee009c319c344acab1a6b98396b66b9d10af390f535ce96ecd72314461e1c9f",
+  "dist/cjs/288.js": "3af6cb2d683f827539095abdc2c3afa1978376ae58eb90fea537afbffad50864",
+  "dist/esm/288.js": "a9bad8aeca0ca4c5bd344489d87f2eb8ba085a95c95dddfbb9a59227b7ba4993",
+  "dist/bundled/index.js": "468d676278f405b1027cad96e191ecff82dd19d8091ef38eabc7e3cb3348dbac",
 };
 
 export function resolveCursorSdkRoot() {
@@ -212,7 +212,7 @@ export async function runDependencySecurity(
       `Claude SDK embedded Zod patch: ${claudeSdk.violations.length ? "guard failed" : "approved bundle"}.\n`,
     );
     process.stdout.write(
-      `Cursor SDK embedded fast-uri patch: ${cursorSdk.violations.length ? "guard failed" : "approved bundles"}.\n`,
+      `Cursor SDK embedded fast-uri: ${cursorSdk.violations.length ? "guard failed" : "approved bundles"}.\n`,
     );
     for (const violation of bundleViolations) process.stdout.write(`${violation}\n`);
     for (const violation of result.violations) {

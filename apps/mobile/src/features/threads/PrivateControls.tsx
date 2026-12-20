@@ -63,7 +63,7 @@ export function PrivateControls(props: {
     <>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={gt("Private controls")}
+        accessibilityLabel={gt`Private controls`}
         onPress={() => {
           setOpen(true);
           void refresh();
@@ -71,7 +71,7 @@ export function PrivateControls(props: {
         className="min-h-11 self-start justify-center px-3"
       >
         <Text className="text-sm text-foreground-muted">
-          {props.policy === "disabled" ? gt("Private") : gt("Private + helpers")}
+          {props.policy === "disabled" ? gt`Private` : gt`Private + helpers`}
         </Text>
       </Pressable>
       <Modal
@@ -93,7 +93,7 @@ export function PrivateControls(props: {
             </Text>
             <View className="gap-2">
               <Button
-                label={gt("Private only")}
+                label={gt`Private only`}
                 disabled={!props.canOperate || busy || props.policy === "disabled"}
                 onPress={() => {
                   void update({
@@ -103,7 +103,7 @@ export function PrivateControls(props: {
                 }}
               />
               <Button
-                label={gt("Private + helpers · review each packet")}
+                label={gt`Private + helpers · review each packet`}
                 disabled={!props.canOperate || busy || props.policy === "review"}
                 onPress={() => {
                   void update({
@@ -113,7 +113,7 @@ export function PrivateControls(props: {
                 }}
               />
               <Button
-                label={gt("Refresh helper packets")}
+                label={gt`Refresh helper packets`}
                 disabled={busy}
                 onPress={() => void refresh()}
               />
@@ -138,7 +138,7 @@ export function PrivateControls(props: {
                 <Text className="text-foreground-muted">{packet.status}</Text>
                 <Text className="text-foreground">{packet.task.objective}</Text>
                 <Button
-                  label={gt("Inspect exact outbound packet")}
+                  label={gt`Inspect exact outbound packet`}
                   onPress={() => setReviewed(packet.id)}
                 />
                 {reviewed === packet.id ? (
@@ -149,7 +149,7 @@ export function PrivateControls(props: {
                 {packet.status === "awaiting-review" ? (
                   <View className="gap-2">
                     <Button
-                      label={gt("Approve packet once")}
+                      label={gt`Approve packet once`}
                       disabled={
                         !props.canOperate ||
                         busy ||
@@ -159,7 +159,7 @@ export function PrivateControls(props: {
                       onPress={() => void decision(packet, "approve")}
                     />
                     <Button
-                      label={gt("Block packet")}
+                      label={gt`Block packet`}
                       disabled={!props.canOperate || busy}
                       onPress={() => void decision(packet, "block")}
                     />
@@ -177,7 +177,7 @@ export function PrivateControls(props: {
                 )}
               </View>
             ))}
-            <Button label={gt("Close")} onPress={() => setOpen(false)} />
+            <Button label={gt`Close`} onPress={() => setOpen(false)} />
           </ScrollView>
         </SafeAreaView>
       </Modal>

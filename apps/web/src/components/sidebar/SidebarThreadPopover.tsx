@@ -35,9 +35,7 @@ export function SidebarProjectBriefButton({ children }: { readonly children: Rea
     <button
       type="button"
       ref={navigation?.projectButton}
-      aria-label={gt("View project brief for {value1}", {
-        value1: typeof children === "string" ? children : "this project",
-      })}
+      aria-label={gt`View project brief for ${{ value1: typeof children === "string" ? children : "this project" }}`}
       onClick={navigation?.open}
       className="group/brief-link flex min-w-0 flex-1 flex-col items-start rounded-sm text-left outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
     >
@@ -170,7 +168,7 @@ export function SidebarThreadPopover({
           <PopoverTrigger
             ref={detailsRef}
             disabled={disabled}
-            aria-label={gt("Thread details")}
+            aria-label={gt`Thread details`}
             onPointerDown={(event) => event.stopPropagation()}
             onKeyDown={(event) => event.stopPropagation()}
             render={<Button size="icon-micro" variant="ghost-muted" />}
@@ -196,7 +194,7 @@ export function SidebarThreadPopover({
                   <Button
                     size="icon-micro"
                     variant="ghost-muted"
-                    aria-label={gt("Close details")}
+                    aria-label={gt`Close details`}
                     onClick={close}
                   >
                     <XIcon aria-hidden />
@@ -214,7 +212,7 @@ export function SidebarThreadPopover({
                 <Button
                   size="icon-xs"
                   variant="ghost-muted"
-                  aria-label={gt("Close project brief")}
+                  aria-label={gt`Close project brief`}
                   onClick={close}
                 >
                   <XIcon aria-hidden />
@@ -225,7 +223,7 @@ export function SidebarThreadPopover({
                 tabIndex={-1}
                 className="min-w-0 wrap-break-word font-medium outline-none"
               >
-                {project?.title ?? gt("Project")} brief
+                {project?.title ?? gt`Project`} brief
               </h2>
               {saved ? (
                 <p className="whitespace-pre-wrap wrap-break-word text-foreground">{saved.text}</p>
@@ -241,10 +239,10 @@ export function SidebarThreadPopover({
               {busy ? (
                 <p role="status" className="text-muted-foreground">
                   {state.pending === "read"
-                    ? gt("Reading saved brief…")
+                    ? gt`Reading saved brief…`
                     : state.pending === "generate"
-                      ? gt("Generating project brief…")
-                      : gt("Saving project brief changes…")}
+                      ? gt`Generating project brief…`
+                      : gt`Saving project brief changes…`}
                 </p>
               ) : null}
               {!connected ? (
@@ -278,7 +276,7 @@ export function SidebarThreadPopover({
                     disabled={busy || !connected || !canGenerate}
                     onClick={() => void controller.generate()}
                   >
-                    {saved ? gt("Refresh brief") : gt("Generate brief")}
+                    {saved ? gt`Refresh brief` : gt`Generate brief`}
                   </Button>
                 ) : (
                   <Button

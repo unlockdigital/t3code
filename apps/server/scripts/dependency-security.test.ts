@@ -85,8 +85,8 @@ it("matches all active Cursor SDK entry formats to the approved bundles", async 
   const sdk = await checkInstalledCursorSdk();
   expect(sdk.version).toBe(sdk.expectedVersion);
   expect(sdk.bundles.map(({ file }) => file)).toEqual([
-    "dist/cjs/587.js",
-    "dist/esm/587.js",
+    "dist/cjs/288.js",
+    "dist/esm/288.js",
     "dist/bundled/index.js",
   ]);
   expect(sdk.violations).toEqual([]);

@@ -1,3 +1,4 @@
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import { expect, it } from "@effect/vitest";
 import {
   CommandId,
@@ -57,14 +58,14 @@ const layerTest = Layer.merge(
     {
       databaseLayer: database,
       runEffectWorker: false,
-      serverSettings: {
+      settings: {
         ...settings,
         privateModelRoute: route,
         projectSettingsOverrides: { [projectId]: { modelPrivacy: "private" } },
       },
     },
   ),
-);
+).pipe(Layer.provideMerge(NodeCrypto.layer));
 
 const create = (
   id: string,

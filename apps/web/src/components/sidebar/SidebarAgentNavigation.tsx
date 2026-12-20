@@ -52,11 +52,11 @@ export function SidebarAgentNavigation() {
     actions.syncShortcut(shortcut);
   }, [actions, shortcut]);
   const active = shortcut !== null && isThreadRoutePathname(pathname, shortcut);
-  const name = shortcut?.name ?? gt("Personal agent");
+  const name = shortcut?.name ?? gt`Personal agent`;
 
   return (
     <>
-      <SidebarMenu aria-label={gt("Personal agent")}>
+      <SidebarMenu aria-label={gt`Personal agent`}>
         <SidebarMenuItem>
           <div className="flex items-center gap-1">
             <div className="min-w-0 flex-1">
@@ -73,7 +73,7 @@ export function SidebarAgentNavigation() {
                 onClick={shortcut ? undefined : () => setOpen(true)}
                 disabled={!hydrated}
                 isActive={active}
-                title={shortcut ? gt("Open {name}", { name }) : gt("Choose a conversation")}
+                title={shortcut ? gt`Open ${{ name }}` : gt`Choose a conversation`}
               >
                 <BotIcon />
                 <span className="min-w-0 flex-1 truncate">{name}</span>
@@ -83,8 +83,8 @@ export function SidebarAgentNavigation() {
             <Button
               variant="ghost"
               size="icon-xs"
-              aria-label={gt("Customize {name}", { name })}
-              title={gt("Change name or conversation")}
+              aria-label={gt`Customize ${{ name }}`}
+              title={gt`Change name or conversation`}
               onClick={() => setOpen(true)}
               disabled={!hydrated}
             >
@@ -130,7 +130,7 @@ function AgentShortcutEditor({
   });
   const threads = useQuietThreadShells();
   const environments = useEnvironmentIdentities();
-  const [name, setName] = useState(shortcut?.name ?? gt("Personal agent"));
+  const [name, setName] = useState(shortcut?.name ?? gt`Personal agent`);
   const [selected, setSelected] = useState(shortcut ? scopedThreadKey(shortcut) : "");
   const [query, setQuery] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -177,9 +177,7 @@ function AgentShortcutEditor({
       if (saved) onClose();
     } catch {
       setError(
-        gt(
-          "Could not revoke the previous agent’s approval authority or save the shortcut. Check the environment connection and try again.",
-        ),
+        gt`Could not revoke the previous agent’s approval authority or save the shortcut. Check the environment connection and try again.`,
       );
     }
     setSaving(false);
@@ -224,14 +222,14 @@ function AgentShortcutEditor({
               </span>
               <Input
                 type="search"
-                placeholder={gt("Search conversation titles")}
+                placeholder={gt`Search conversation titles`}
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
               />
             </label>
             <Select value={selected || null} onValueChange={(value) => setSelected(value ?? "")}>
-              <SelectTrigger aria-label={gt("Agent conversation")}>
-                <SelectValue>{choice?.label ?? gt("Choose a conversation")}</SelectValue>
+              <SelectTrigger aria-label={gt`Agent conversation`}>
+                <SelectValue>{choice?.label ?? gt`Choose a conversation`}</SelectValue>
               </SelectTrigger>
               <SelectPopup>
                 {matching.map((item) => (
@@ -240,7 +238,7 @@ function AgentShortcutEditor({
                     <span className="ml-2 text-xs text-muted-foreground">
                       {environments.find(
                         (environment) => environment.environmentId === item.environmentId,
-                      )?.label ?? gt("Disconnected environment")}
+                      )?.label ?? gt`Disconnected environment`}
                     </span>
                   </SelectItem>
                 ))}
@@ -272,7 +270,7 @@ function AgentShortcutEditor({
             <T>Cancel</T>
           </Button>
           <Button type="submit" disabled={saving || !name.trim() || !choice}>
-            {saving ? gt("Saving…") : gt("Save")}
+            {saving ? gt`Saving…` : gt`Save`}
           </Button>
         </DialogFooter>
       </form>
@@ -317,7 +315,7 @@ function AgentApprovalAuthority({
   return (
     <div className="flex items-start gap-3">
       <Switch
-        aria-label={gt("Review routine approvals")}
+        aria-label={gt`Review routine approvals`}
         checked={enabled}
         disabled={!writable || saving}
         onCheckedChange={(checked) =>
@@ -371,15 +369,13 @@ function AgentAutoPermissions({ threadRef }: { threadRef: ScopedThreadRef }) {
         });
         if (result._tag === "Failure") {
           setError(
-            gt("Could not change {title}. Earlier changes were saved; retry to finish.", {
-              title: thread.title,
-            }),
+            gt`Could not change ${{ title: thread.title }}. Earlier changes were saved; retry to finish.`,
           );
           break;
         }
       }
     } catch {
-      setError(gt("Could not finish changing permissions. Retry to finish the remaining threads."));
+      setError(gt`Could not finish changing permissions. Retry to finish the remaining threads.`);
     }
     setSaving(false);
   };
@@ -403,10 +399,10 @@ function AgentAutoPermissions({ threadRef }: { threadRef: ScopedThreadRef }) {
         onClick={() => void apply()}
       >
         {saving
-          ? gt("Applying Auto…")
+          ? gt`Applying Auto…`
           : targets.length === 0 && agent
-            ? gt("Agent and sub-agents use Auto")
-            : gt("Use Auto for agent and sub-agents")}
+            ? gt`Agent and sub-agents use Auto`
+            : gt`Use Auto for agent and sub-agents`}
       </Button>
       {error && (
         <p role="alert" className="text-destructive">

@@ -8,9 +8,9 @@ import { effectiveSnoozed } from "@t3tools/client-runtime/state/thread-settled";
 import { backgroundWorkHoldsCompletion } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 import {
   hasUnseenCompletion,
-  resolveSidebarThreadStatus,
-  resolveThreadLastVisitedAt,
-} from "../Sidebar.logic";
+  resolveThreadListStatus,
+} from "@t3tools/client-runtime/state/thread-status";
+import { resolveThreadLastVisitedAt } from "../Sidebar.logic";
 
 type Thread = EnvironmentThreadShell;
 export type HomeActivityKind = "attention" | "working" | "unread" | "done";
@@ -28,7 +28,7 @@ export interface HomeActivity {
 }
 const keyOf = (thread: Thread) => scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id));
 const needsAttention = (thread: Thread, acknowledgedAt: readonly (string | null | undefined)[]) => {
-  const status = resolveSidebarThreadStatus(thread);
+  const status = resolveThreadListStatus(thread);
   if (status === "approval" || status === "input") return true;
   if (status !== "failed" && status !== "limited") return false;
   const failedAt = Date.parse(thread.latestRun?.completedAt ?? thread.runtime?.updatedAt ?? "");
@@ -51,7 +51,7 @@ const delegatedToWorkingRoot = (thread: Thread, member: Thread) => {
         !member.hasPendingUserInput &&
         !member.hasPendingApprovals;
   if (!carriedBySubagentTraffic) return false;
-  const status = resolveSidebarThreadStatus(member);
+  const status = resolveThreadListStatus(member);
   return status === "input" || status === "approval";
 };
 
@@ -121,7 +121,7 @@ export function buildHomeActivity(
         : unread
           ? "unread"
           : "done";
-    const attentionStatus = attention ? resolveSidebarThreadStatus(attention) : null;
+    const attentionStatus = attention ? resolveThreadListStatus(attention) : null;
     const label =
       attentionStatus === "approval"
         ? "Approval needed"

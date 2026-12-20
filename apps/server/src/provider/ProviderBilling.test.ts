@@ -34,19 +34,28 @@ const initial = {
   },
   environment: [{ name: "XDG_CONFIG_HOME", value: "/synthetic", sensitive: false }],
 };
+const secrets = (consume: SecretRequests.SecretRequests["Service"]["consume"]) => {
+  const unexpected = () => Effect.die("Only a saved reference may be consumed for billing");
+  return Layer.succeed(SecretRequests.SecretRequests, {
+    consume,
+    answer: unexpected,
+    savedRef: unexpected,
+    saveToFile: unexpected,
+    savePasted: unexpected,
+  });
+};
 const fixture = (key: string, driver = initial.driver) =>
   ProviderBilling.layer.pipe(
     Layer.provideMerge(
       ServerSettings.layerTest({ providerInstances: { [instanceId]: { ...initial, driver } } }),
     ),
     Layer.provide(
-      Layer.mock(SecretRequests.SecretRequests)({
-        consume: (requested) =>
-          Effect.sync(() => {
-            assert.deepEqual(requested, { ref, projectId });
-            return key;
-          }),
-      }),
+      secrets((requested) =>
+        Effect.sync(() => {
+          assert.deepEqual(requested, { ref, projectId });
+          return key;
+        }),
+      ),
     ),
   );
 
@@ -106,11 +115,7 @@ it.effect("rejects another provider before consuming the private key", () =>
             },
           }),
         ),
-        Layer.provide(
-          Layer.mock(SecretRequests.SecretRequests)({
-            consume: () => Effect.die("Must not consume a key for another provider"),
-          }),
-        ),
+        Layer.provide(secrets(() => Effect.die("Must not consume a key for another provider"))),
       ),
     ),
   ),
@@ -127,11 +132,7 @@ const claudeFixture = (authType = "apiKey", failed = false) =>
     Layer.provideMerge(
       ServerSettings.layerTest({ providerInstances: { [instanceId]: claudeInitial } }),
     ),
-    Layer.provide(
-      Layer.mock(SecretRequests.SecretRequests)({
-        consume: () => Effect.die("Console billing must not consume a credential"),
-      }),
-    ),
+    Layer.provide(secrets(() => Effect.die("Console billing must not consume a credential"))),
     Layer.provide(
       Layer.succeed(ClaudeConsoleBillingReader, {
         read: (requested) => {
@@ -142,17 +143,17 @@ const claudeFixture = (authType = "apiKey", failed = false) =>
         },
       }),
     ),
-    Layer.provide(
-      Layer.mock(Providers.ProviderRegistry)({
-        getProviders: Effect.succeed([
-          {
-            instanceId,
-            checkedAt: "2025-02-16T12:00:00.000Z",
-            auth: { status: "authenticated", type: authType },
-          } as ServerProvider,
-        ]),
-      }),
-    ),
+    Layer.updateService(Providers.ProviderRegistry, (registry) => ({
+      ...registry,
+      getProviders: Effect.succeed([
+        {
+          instanceId,
+          checkedAt: "2025-02-16T12:00:00.000Z",
+          auth: { status: "authenticated", type: authType },
+        } as ServerProvider,
+      ]),
+    })),
+    Layer.provide(Providers.layerEmpty),
   );
 
 it.effect(
