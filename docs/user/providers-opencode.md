@@ -52,4 +52,5 @@ model context inside the private connection, including sensitive financial or le
 This feature enforces T3's model routes and helper handoffs. Workspace tools retain their
 selected execution and network permissions, and saved conversations use T3's existing
 local storage. Configure device encryption, backups, and local access for those records.
+
 - **Background compaction**: Turn on **Settings → Labs → Background compaction** to prepare a summary before the context fills up. Preparing a summary uses tokens even if you never need it.
