@@ -40,6 +40,7 @@ import {
 } from "@t3tools/client-runtime/state/thread-status";
 import {
   createThreadNotificationGate,
+  shouldNotifyThread,
   isSnoozedForNotification,
   type ThreadNotificationKind,
   type ThreadNotificationObservation,
@@ -190,7 +191,15 @@ export function startThreadNotifications(
         .has(threadKey({ environmentId, threadId: thread.id }))
     )
       return;
-    const { notificationMode: mode, inAppNotificationsEnabled } = getClientSettings();
+    const {
+      notificationMode: mode,
+      inAppNotificationsEnabled,
+      notificationsOnlyWhenNeeded,
+      agentShortcut,
+    } = getClientSettings();
+    const isShortcut =
+      agentShortcut?.environmentId === environmentId && agentShortcut.threadId === thread.id;
+    if (!shouldNotifyThread(kind, isShortcut, notificationsOnlyWhenNeeded)) return;
     const active = activeThread();
     const title =
       kind === "completion"

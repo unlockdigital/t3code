@@ -1,4 +1,7 @@
 import {
+  ThreadId,
+  AuthAccessWriteScope,
+  requiredScopesForServerSettingsPatch,
   DEFAULT_SERVER_SETTINGS,
   ProjectId,
   ProviderDriverKind,
@@ -29,9 +32,22 @@ import {
 } from "./serverSettings.ts";
 
 const decodeServerSettings = Schema.decodeUnknownSync(ServerSettings);
+const encodeServerSettings = Schema.encodeSync(ServerSettings);
 const decodeServerSettingsPatch = Schema.decodeUnknownSync(ServerSettingsPatch);
 
 const FOLDED_SERVER_SETTINGS = { ...DEFAULT_SERVER_SETTINGS, projectSettingsFolded: true };
+
+it("reserves the mobile thread filter for access managers and preserves it across other edits", () => {
+  const threadId = ThreadId.make("selected");
+  const patch = decodeServerSettingsPatch({ mobileAlertThreadId: threadId });
+  expect(requiredScopesForServerSettingsPatch(patch)).toEqual([AuthAccessWriteScope]);
+  const enabled = applyServerSettingsPatch(DEFAULT_SERVER_SETTINGS, patch);
+  const saved = applyServerSettingsPatch(enabled, { keepAwakeWhileAgentsWork: false });
+  expect(decodeServerSettings(encodeServerSettings(saved)).mobileAlertThreadId).toBe(threadId);
+  expect(
+    applyServerSettingsPatch(saved, { mobileAlertThreadId: null }).mobileAlertThreadId,
+  ).toBeNull();
+});
 
 describe("fallbackTextGenerationModelSelection", () => {
   it("uses Big Pickle when only OpenCode is enabled", () => {

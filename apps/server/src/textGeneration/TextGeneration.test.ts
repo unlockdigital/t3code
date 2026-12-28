@@ -31,6 +31,12 @@ import * as SourceControlProviderRegistry from "../sourceControl/SourceControlPr
 import * as VcsDriverRegistry from "../vcs/VcsDriverRegistry.ts";
 import * as VcsProcess from "../vcs/VcsProcess.ts";
 import * as TextGeneration from "./TextGeneration.ts";
+import * as ModelRouting from "../privacy/ModelRouting.ts";
+
+const layerModelRouting = Layer.succeed(ModelRouting.ModelRouting, {
+  backgroundModel: (input) =>
+    Effect.succeed({ modelSelection: input.modelSelection, private: false }),
+});
 import * as TextGenerators from "./TextGenerators.ts";
 
 const makeStaticSnapshot = (snapshot: ServerProvider): ManagedServerProvider => ({
@@ -199,6 +205,7 @@ it.effect.each(PREFLIGHT_PRIMARY_STATES)("text generation preflight: %s", (prima
     const service = yield* TextGeneration.make.pipe(
       Effect.provide(
         Layer.mergeAll(
+          layerModelRouting,
           layerProviderInstanceRegistry(instances),
           TextGenerators.layer.pipe(
             Layer.provide(
@@ -232,8 +239,7 @@ it.effect.each(PREFLIGHT_PRIMARY_STATES)("text generation preflight: %s", (prima
       expect(calls).toEqual([]);
       return;
     }
-    expect(generated).toEqual(Exit.succeed({ title: "Generated title" }));
-    expect(calls).toEqual([
+    const modelSelection =
       primaryState === "ready" || primaryState === "pending"
         ? selection
         : primaryState === "disabled, thread default model cannot generate text"
@@ -242,8 +248,9 @@ it.effect.each(PREFLIGHT_PRIMARY_STATES)("text generation preflight: %s", (prima
               model:
                 DEFAULT_TEXT_GENERATION_MODEL_BY_PROVIDER[ProviderDriverKind.make("claudeAgent")],
             }
-          : threadDefault,
-    ]);
+          : threadDefault;
+    expect(calls).toEqual([modelSelection]);
+    expect(generated).toEqual(Exit.succeed({ title: "Generated title", modelSelection }));
   }),
 );
 
@@ -301,6 +308,7 @@ it.effect.each(["openrouter", "opencode"] as const)(
         TextGeneration.make.pipe(
           Effect.provide(
             Layer.mergeAll(
+              layerModelRouting,
               layerProviderInstanceRegistry(instances),
               TextGenerators.layer.pipe(
                 Layer.provide(

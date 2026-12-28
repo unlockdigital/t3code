@@ -1,3 +1,5 @@
+import { vi } from "vite-plus/test";
+import * as Option from "effect/Option";
 import { describe, expect, it } from "@effect/vitest";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -271,6 +273,7 @@ describe("remote environment authorization", () => {
         Response.json({ ticket: "ws-ticket", expiresAt: "2026-05-01T12:05:00.000Z" }),
       );
 
+      const identityRead = vi.fn(() => Option.none<never>());
       const url = new URL(
         yield* resolveRemoteWebSocketConnectionUrl({
           wsBaseUrl: "wss://remote.example.com/",
@@ -281,7 +284,7 @@ describe("remote environment authorization", () => {
           Effect.provideService(
             ClientCapabilities.CloudSession,
             ClientCapabilities.CloudSession.of({
-              identity: Effect.die("Connection URL must not read the Connect identity"),
+              identity: Effect.sync(identityRead),
               clerkToken: Effect.succeed("clerk-token"),
             }),
           ),
@@ -289,6 +292,7 @@ describe("remote environment authorization", () => {
       );
 
       expect(url.searchParams.get("wsTicket")).toBe("ws-ticket");
+      expect(identityRead).not.toHaveBeenCalled();
       expect(url.searchParams.has("clientOwner")).toBe(false);
       expect(url.searchParams.has("clientDevice")).toBe(false);
     }),

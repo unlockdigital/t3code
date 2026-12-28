@@ -267,16 +267,21 @@ describe("DesktopBrowserHost", () => {
     Effect.gen(function* () {
       const organizationId = "11111111-1111-4111-8111-111111111111";
       const profiles: unknown[] = [];
+      const mutations: string[] = [];
+      const record = (operation: string) =>
+        Effect.sync(() => {
+          mutations.push(operation);
+        });
       const fetch: Electron.Session["fetch"] = async (url) =>
         String(url).endsWith("/api/organizations")
           ? Response.json([{ uuid: organizationId, capabilities: ["api"] }])
           : Response.json({ currency: "USD", amount: 7310 });
       const host = yield* DesktopBrowserHost.make.pipe(
         Effect.provideService(BrowserSession.BrowserSession, {
-          getPartition: () => Effect.die("unexpected partition lookup"),
-          clearCookies: () => Effect.die("unexpected cookie change"),
-          clearCache: () => Effect.die("unexpected cache change"),
-          cookiesCleared: () => Effect.die("unexpected cookie change"),
+          getPartition: () => record("partition lookup").pipe(Effect.as("persist:test")),
+          clearCookies: () => record("cookie change"),
+          clearCache: () => record("cache change"),
+          cookiesCleared: () => record("cookie change"),
           isPartition: () => false,
           getSession: (scope, persistent, namespace) => {
             profiles.push({ scope, persistent, namespace });
@@ -300,6 +305,7 @@ describe("DesktopBrowserHost", () => {
           result: { _tag: "Success", credits: { currency: "USD", amount: 7310 } },
         },
       ]);
+      expect(mutations).toEqual([]);
       expect(profiles).toEqual([
         { scope: "synthetic-environment", persistent: true, namespace: undefined },
       ]);

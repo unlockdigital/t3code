@@ -123,7 +123,7 @@ import {
 } from "~/state/environments";
 import { requestConfirmDialog } from "~/confirmDialog";
 import { useSetEnvironmentPinned } from "~/hooks/useEnvironmentPin";
-import { useUpdateEnvironmentSettings } from "~/hooks/useSettings";
+import { useClientSettings, useUpdateEnvironmentSettings } from "~/hooks/useSettings";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { environmentIdsKey } from "~/state/environmentAtomList";
 import { environmentUpdateStatesAtom, serverEnvironment } from "~/state/server";
@@ -819,6 +819,8 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
       ? (authAccessChanges.data.payload.connectDevices ?? null)
       : null;
   const updateAccessSettings = useUpdateEnvironmentSettings(accessEnvironmentId);
+  const shortcut = useClientSettings((settings) => settings.agentShortcut);
+  const shortcutId = shortcut?.environmentId === accessEnvironmentId ? shortcut.threadId : null;
   const [pendingConnectRevoke, setPendingConnectRevoke] =
     useState<ConnectDeviceRevokeRequest | null>(null);
   // With approval off a revoked T3 Connect device signs straight back in, so offer to turn it
@@ -1454,6 +1456,29 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
             ) : null}
             {isPrimaryAccess && accessEnvironment ? (
               <LocalEnvironmentMcpUrlRow entry={accessEnvironment.entry} />
+            ) : null}
+            {accessServerConfig?.settings.mobileAlertThreadId !== undefined &&
+            (canReadRelay || canManageRelay) ? (
+              <SettingsRow
+                title={searchableSetting("mobile-shortcut-only").title}
+                description={gt`Limit mobile alerts and Live Activities to the current agent shortcut on this host. Turn this off and on again to select a new shortcut.`}
+                control={
+                  <Switch
+                    checked={accessServerConfig.settings.mobileAlertThreadId !== null}
+                    disabled={
+                      !canWriteAccess ||
+                      (shortcutId === null &&
+                        accessServerConfig.settings.mobileAlertThreadId === null)
+                    }
+                    aria-label={gt`Only the selected agent on mobile`}
+                    onCheckedChange={(enabled) =>
+                      void updateAccessSettings({
+                        mobileAlertThreadId: enabled ? shortcutId : null,
+                      })
+                    }
+                  />
+                }
+              />
             ) : null}
             {accessServerConfig?.environment.capabilities.previewTunnelSetting ? (
               <SettingsRow

@@ -337,6 +337,7 @@ const withHarness = <A, E>(
     const layerAnalytics = Layer.succeed(
       Analytics.AnalyticsService,
       Analytics.AnalyticsService.of({
+        enabled: Ref.get(telemetry),
         record: (event, properties) =>
           Ref.get(telemetry).pipe(
             Effect.tap((on) =>

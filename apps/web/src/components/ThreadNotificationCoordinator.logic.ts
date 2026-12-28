@@ -5,6 +5,14 @@ import {
 
 export type ThreadNotificationKind = "input" | "completion";
 
+export function shouldNotifyThread(
+  kind: ThreadNotificationKind,
+  isShortcut: boolean,
+  onlyWhenNeeded: boolean,
+) {
+  return !onlyWhenNeeded || kind === "input" || isShortcut;
+}
+
 export interface ThreadNotificationObservation {
   /** Status and request key, or status and run without a request, while the thread needs attention. */
   readonly attention: string | null;

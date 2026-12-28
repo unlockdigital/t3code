@@ -57,6 +57,7 @@ import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as ThreadManagement from "../orchestration-v2/ThreadManagementService.ts";
 import { isSnoozed } from "../orchestration-v2/ThreadSettlementService.ts";
 import * as ProjectService from "../project/ProjectService.ts";
+import { ServerSettingsService } from "../serverSettings.ts";
 import { forkParked } from "../serverActivation.ts";
 
 export class AgentAwarenessRelay extends Context.Service<
@@ -445,6 +446,7 @@ export function resolveAgentAwarenessRelayActiveThreadIds(input: {
 }
 
 export interface AgentAwarenessSource {
+  readonly mobileAlertThreadId?: Effect.Effect<ThreadId | null | undefined>;
   readonly threads: Pick<
     ThreadManagement.ThreadManagementService["Service"],
     "getAgentAwarenessSnapshot" | "streamDomainEvents"
@@ -456,6 +458,7 @@ export interface AgentAwarenessSource {
 export const makeWithSource = Effect.fn("AgentAwarenessRelay.makeWithSource")(function* ({
   threads,
   projects,
+  mobileAlertThreadId = Effect.succeed(null),
 }: AgentAwarenessSource) {
   const secrets = yield* ServerSecretStore.ServerSecretStore;
   const serverEnvironment = yield* ServerEnvironment.ServerEnvironmentIdentity;
@@ -699,8 +702,19 @@ export const makeWithSource = Effect.fn("AgentAwarenessRelay.makeWithSource")(fu
       // Subagents and side chats have no relay rows to clear; per-event tombstones would needlessly redeliver user aggregates.
       return;
     }
+    // Push and Live Activities share one relay row. Clear a previously published
+    // row when the filter changes. A failed settings read must not publish other threads.
+    const selected = yield* mobileAlertThreadId;
+    const filtered = threadShell !== null && selected !== null && selected !== threadId;
+    if (
+      filtered &&
+      !relayMayHoldRow &&
+      !heldCompletions.has(threadId) &&
+      !publishConfirmDeadlines.has(threadId)
+    )
+      return;
     const thread =
-      threadShell === null || threadShell.archivedAt !== null
+      threadShell === null || filtered || threadShell.archivedAt !== null
         ? Option.none<AgentAwarenessThread>()
         : Option.some(threadShell);
     const project = Option.isSome(thread)
@@ -1210,7 +1224,15 @@ export const makeWithSource = Effect.fn("AgentAwarenessRelay.makeWithSource")(fu
 export const make = Effect.gen(function* () {
   const threads = yield* ThreadManagement.ThreadManagementService;
   const projects = yield* ProjectService.ProjectService;
-  return yield* makeWithSource({ threads, projects });
+  const settings = yield* ServerSettingsService;
+  return yield* makeWithSource({
+    threads,
+    projects,
+    mobileAlertThreadId: settings.getSettings.pipe(
+      Effect.map((current) => current.mobileAlertThreadId),
+      Effect.orElseSucceed(() => undefined),
+    ),
+  });
 });
 
 export const layer = Layer.effect(AgentAwarenessRelay, make);

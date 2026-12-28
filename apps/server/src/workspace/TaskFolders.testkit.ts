@@ -102,6 +102,7 @@ export const layerTaskFoldersWithGit = (
           Effect.sync(() =>
             [state.workspaceRoot, ...(state.otherProjectRoots ?? [])].map((workspaceRoot) => ({
               ...project(),
+              briefState: undefined,
               id: taskFoldersTestProjectId,
               title: workspaceRoot.split(/[\\/]/).at(-1)!,
               workspaceRoot,

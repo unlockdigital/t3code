@@ -164,6 +164,7 @@ const makeTestRelay = Effect.fnUntraced(function* (
   options: {
     readonly respond?: (attempt: number) => Response;
     readonly linked?: boolean;
+    readonly mobileAlertThreadId?: Effect.Effect<ThreadId | null | undefined>;
     readonly readShell?: (threadId: ThreadId) => Effect.Effect<OrchestrationV2ThreadShell | null>;
     readonly domainEvents?: Stream.Stream<OrchestrationV2DomainEvent>;
     readonly catchUpThreads?: ReadonlyArray<OrchestrationV2ThreadShell>;
@@ -272,7 +273,11 @@ const makeTestRelay = Effect.fnUntraced(function* (
     getById: () => Ref.get(currentProject).pipe(Effect.asSome),
   };
   const layerSecrets = Layer.succeed(ServerSecretStore.ServerSecretStore, secrets);
-  const relay = yield* AgentAwarenessRelay.makeWithSource({ threads, projects }).pipe(
+  const relay = yield* AgentAwarenessRelay.makeWithSource({
+    threads,
+    projects,
+    mobileAlertThreadId: options.mobileAlertThreadId ?? Effect.succeed(null),
+  }).pipe(
     Effect.provide(
       Layer.mergeAll(
         EnvironmentKeys.layer,
@@ -300,6 +305,47 @@ const makeTestRelay = Effect.fnUntraced(function* (
 });
 
 describe("AgentAwarenessRelay", () => {
+  it.effect(
+    "limits mobile activity to the selected thread and clears its row when the filter changes",
+    () =>
+      Effect.gen(function* () {
+        const filter = yield* Ref.make<ThreadId | null | undefined>(ThreadId.make("other"));
+        const { relay, publications, currentShell } = yield* makeTestRelay({
+          mobileAlertThreadId: Ref.get(filter),
+        });
+        const question = shell({
+          title: "other",
+          pendingRuntimeRequest: {
+            id: RuntimeRequestId.make("approval"),
+            kind: "command",
+            createdAt: DateTime.makeUnsafe(NOW),
+          },
+        });
+        yield* Ref.set(currentShell, question);
+        yield* relay.publishThread(THREAD_ID);
+        yield* TestClock.adjust("6 seconds");
+        yield* relay.drain;
+        assert.deepStrictEqual(publications, []);
+        yield* Ref.set(filter, THREAD_ID);
+        yield* relay.publishThread(THREAD_ID);
+        assert.equal(publications[0]?.state?.phase, "waiting_for_approval");
+        yield* Ref.set(filter, ThreadId.make("other"));
+        yield* relay.publishThread(THREAD_ID);
+        yield* TestClock.adjust("6 seconds");
+        yield* relay.drain;
+        assert.deepStrictEqual(
+          publications.map((p) => p.state?.phase ?? null),
+          ["waiting_for_approval", null],
+        );
+        yield* Ref.set(filter, undefined);
+        yield* relay.publishThread(THREAD_ID);
+        assert.equal(publications.length, 2);
+        yield* Ref.set(filter, null);
+        yield* relay.publishThread(THREAD_ID);
+        assert.equal(publications[2]?.state?.phase, "waiting_for_approval");
+      }),
+  );
+
   it.effect.each(["command", "user_input"] as const)(
     "publishes a second top-level %s wait that replaces the first",
     (kind) =>

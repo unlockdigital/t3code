@@ -1,6 +1,7 @@
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- A synchronous digest inside the pure usage summary builder.
 import * as NodeCrypto from "node:crypto";
 import {
+  isCopilotAcpConnection,
   defaultInstanceIdForDriver,
   providerInstanceConfigEnabledFlag,
   type ProviderInstanceConfig,
@@ -197,6 +198,18 @@ function grokInstanceEnabled(
     configEnabled !== false &&
     (instance.enabled === true || configEnabled === true)
   );
+}
+
+function isCopilotInstance(instance: ProviderInstanceConfig) {
+  if (instance.driver !== "acpRegistry" || !instance.config || typeof instance.config !== "object")
+    return false;
+  const config = instance.config as Record<string, unknown>;
+  const text = (key: string) => (typeof config[key] === "string" ? config[key] : null);
+  return isCopilotAcpConnection({
+    source: text("source"),
+    agentId: text("agentId"),
+    commandPath: text("commandPath"),
+  });
 }
 
 function usageInstanceEnabled(
@@ -739,7 +752,9 @@ export const make = Effect.gen(function* () {
     access: "allowed" | "unasked" = "allowed",
   ) {
     const entries = Object.entries(settings.providerInstances).filter(
-      ([, instance]) => instance.driver === driver.driverKind,
+      ([, instance]) =>
+        instance.driver === driver.driverKind &&
+        (instance.driver !== "acpRegistry" || isCopilotInstance(instance)),
     );
     const defaultId = defaultInstanceIdForDriver(driver.driverKind);
     if (
@@ -1109,6 +1124,7 @@ export const make = Effect.gen(function* () {
   const SAFE_USAGE_ENV_KEYS = new Set([
     "CLAUDE_CONFIG_DIR",
     "CODEX_HOME",
+    "COPILOT_HOME",
     "HOME",
     "USERPROFILE",
     "PI_CODING_AGENT_DIR",
@@ -1133,6 +1149,12 @@ export const make = Effect.gen(function* () {
         const normalizeEnvName = (name: string) =>
           hostPlatform === "win32" ? name.toUpperCase() : name;
         const safeEnvMap = new Map<string, string | null>();
+        if (isCopilotInstance(instance) && hostEnvironment.COPILOT_HOME) {
+          safeEnvMap.set(
+            "COPILOT_HOME",
+            `sha256:${hashCacheDiscriminator(hostEnvironment.COPILOT_HOME)}`,
+          );
+        }
         for (const variable of instance.environment ?? []) {
           const normalizedName = normalizeEnvName(variable.name);
           if (!SAFE_USAGE_ENV_KEYS.has(normalizedName)) continue;
@@ -1168,6 +1190,7 @@ export const make = Effect.gen(function* () {
         return [
           id,
           instance.driver,
+          isCopilotInstance(instance),
           usageInstanceEnabled(instance),
           instance.usageAccess ?? null,
           typeof instanceConfig?.["setupMode"] === "string" ? instanceConfig["setupMode"] : null,

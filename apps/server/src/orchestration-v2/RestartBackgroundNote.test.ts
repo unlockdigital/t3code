@@ -16,6 +16,7 @@ import {
 import * as DateTime from "effect/DateTime";
 
 import {
+  delegatedTaskResultRun,
   cancelledTurnItemWork,
   delegatedDeliveryFailedBeforePrompt,
   delegatedDeliveryStartRetry,
@@ -504,4 +505,17 @@ it("computes per-task bounded backoff for delegated completion wakes that fail b
     }),
     { retryTaskIds: new Set([taskB, taskC]), delayMs: 30_000 },
   );
+});
+
+it("keeps a held answer ahead of the last completed delegated run", () => {
+  const previous = run(1, codexThread);
+  const answer = run(2, codexThread, { status: "queued", queueHeld: true });
+  const runs = [previous, answer];
+  assert.equal(
+    delegatedTaskResultRun(runs, [
+      { id: MessageId.make("async-answer:request"), runId: answer.id },
+    ]),
+    answer,
+  );
+  assert.equal(delegatedTaskResultRun(runs, []), previous);
 });
