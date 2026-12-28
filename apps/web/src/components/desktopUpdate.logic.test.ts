@@ -2,8 +2,6 @@ import { describe, expect, it } from "vite-plus/test";
 import type { DesktopUpdateState } from "@t3tools/contracts";
 
 import {
-  canCheckForUpdate,
-  getDesktopUpdateIdleTooltip,
   getDesktopUpdateButtonTooltip,
   getDesktopUpdateActionError,
   installDesktopUpdate,
@@ -30,39 +28,15 @@ const baseState: DesktopUpdateState = {
 };
 
 describe("desktop update button state", () => {
-  it("guides an older development desktop shell without masking a packaged feed failure", () => {
-    const legacy = {
-      ...baseState,
-      enabled: false,
-      status: "disabled" as const,
-      message: "Automatic updates are not available because no update feed is configured.",
+  it("explains a restart refused because the downloaded version changed", () => {
+    const result = {
+      accepted: false,
+      completed: false,
+      state: { ...baseState, status: "downloaded" as const, downloadedVersion: "1.2.0" },
     };
-    expect(getDesktopUpdateIdleTooltip(legacy, true)).toEqual({
-      title: "Source Updates",
-      detail:
-        "Source build: review releases and prepare fork updates in Settings → Upstream Updates.",
-    });
-    expect(getDesktopUpdateIdleTooltip(legacy, false).title).toBe("Updates unavailable");
-    expect(getDesktopUpdateIdleTooltip({ ...legacy, installationKind: "packaged" }, true)).toEqual({
-      title: "Updates unavailable",
-      detail: legacy.message,
-    });
-  });
-
-  it("identifies source updates separately from a packaged feed failure", () => {
-    const disabled = {
-      ...baseState,
-      enabled: false,
-      status: "disabled" as const,
-      message: "Source build: prepare an update candidate.",
-    };
-    expect(getDesktopUpdateIdleTooltip({ ...disabled, installationKind: "source" }).title).toBe(
-      "Source Updates",
-    );
-    expect(getDesktopUpdateIdleTooltip({ ...disabled, installationKind: "packaged" }).title).toBe(
-      "Updates unavailable",
-    );
-    expect(canCheckForUpdate({ ...disabled, installationKind: "source" })).toBe(false);
+    expect(getDesktopUpdateActionError(result, "1.1.0")).toContain("1.2.0");
+    expect(getDesktopUpdateActionError(result, "1.2.0")).toBeNull();
+    expect(getDesktopUpdateActionError(result)).toBeNull();
   });
 
   it("keeps retry action available after a download error", () => {

@@ -245,7 +245,7 @@ export const uninstallCommand = Command.make("uninstall", {
             "Unlock Digital previews use manual application installation and removal. This command is disabled to preserve existing T3 installations.",
         });
       const logLevel = yield* GlobalFlag.LogLevel;
-      const config = yield* resolveCliAuthConfig(flags, logLevel);
+      const config = yield* resolveCliAuthConfig(flags, logLevel, { prepareDirectories: false });
       return yield* runUninstall({ baseDir: config.baseDir, assumeYes: flags.yes }).pipe(
         Effect.provide(CliService.layer(config)),
       );

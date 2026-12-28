@@ -39,7 +39,7 @@ import { copyThreadReference, webThreadChipCopyTarget } from "../lib/copyThreadR
 import { popOutThread } from "../threadPopoutActions";
 import { closeThreadPopout, isThreadPoppedOut, threadPopoutsSupported } from "../threadPopoutStore";
 import { buildThreadRouteParams } from "../threadRoutes";
-import { m } from "../i18n/messages";
+import { mSource as m } from "gt-react";
 import { threadCanStartHandoff } from "@t3tools/client-runtime/state/peerLinks";
 import { openThreadWorkspaceDialog, readCanMoveThreadWorkspace } from "../state/threadWorkspace";
 import { openThreadHandoffDialog, readCanMoveThreads } from "../state/threadHandoff";
@@ -247,7 +247,7 @@ export function useThreadActionMenu(input?: ThreadMenuTarget) {
           return;
         case "popout":
           if (!wasPoppedOut) {
-            popOutThread(threadRef);
+            popOutThread(threadRef, m);
             return;
           }
           closeThreadPopout(threadRef);
@@ -319,12 +319,15 @@ export function useThreadActionMenu(input?: ThreadMenuTarget) {
           return;
         case "regenerate-title": {
           if (isRegeneratingTitle) return;
-          const toast = titleRegenerationToast([
-            await regenerateThreadTitle({
-              environmentId: threadRef.environmentId,
-              input: { threadId: threadRef.threadId },
-            }),
-          ]);
+          const toast = titleRegenerationToast(
+            [
+              await regenerateThreadTitle({
+                environmentId: threadRef.environmentId,
+                input: { threadId: threadRef.threadId },
+              }),
+            ],
+            m,
+          );
           if (toast) toastManager.add(toast);
           return;
         }

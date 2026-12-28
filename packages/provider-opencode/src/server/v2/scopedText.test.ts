@@ -9,6 +9,7 @@ const scopedGenerator = (connection: OpenCode2Server.OpenCode2Connection) =>
   ScopedText.make.pipe(
     Effect.provideService(OpenCode2Server.OpenCode2Server, {
       withConnection: (use) => use(connection),
+      isRunning: Effect.succeed(true),
       connections: Stream.empty,
       forget: Effect.void,
       closeIdle: Effect.void,

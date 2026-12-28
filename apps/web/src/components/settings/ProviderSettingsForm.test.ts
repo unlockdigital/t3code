@@ -6,6 +6,7 @@ import {
   TrimmedString,
 } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
+import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
 
 import { providerClients } from "./providerDriverMeta";
 import {
@@ -17,25 +18,41 @@ import {
 } from "./ProviderSettingsForm";
 
 describe("ProviderSettingsForm helpers", () => {
-  it("offers Tinfoil billing secrets only to a compatible backend and Tinfoil connection", () => {
-    const opencode = providerClients.get(ProviderDriverKind.make("opencode"))!;
-    const tinfoil = { customModels: ["tinfoil/llama3-3-70b"] };
-    expect(deriveProviderSettingsFields(opencode, tinfoil).map((field) => field.key)).not.toContain(
-      "tinfoilAdminKey",
+  it("links the Bitbucket API token description to token creation with the required scopes", () => {
+    const settingsSchema = sourceControlClients.get("bitbucket").settings;
+    if (settingsSchema === undefined) throw new Error("Bitbucket has no settings schema");
+    const field = deriveProviderSettingsFields({ settingsSchema }).find(
+      (candidate) => candidate.key === "apiToken",
     );
-    expect(
-      deriveProviderSettingsFields(opencode, tinfoil, undefined, true).find(
-        (field) => field.key === "tinfoilAdminKey",
-      ),
-    ).toMatchObject({ secret: true, control: "password" });
-    expect(
-      deriveProviderSettingsFields(
-        opencode,
-        { customModels: ["opencode/gpt-5"] },
-        undefined,
-        true,
-      ).map((field) => field.key),
-    ).not.toContain("tinfoilAdminKey");
+    const link = field?.descriptionLink;
+    if (link === undefined) throw new Error("The API token description has no creation link");
+    const url = new URL(link.href);
+
+    expect(field).toMatchObject({
+      control: "password",
+      secret: true,
+      description: "Reaches every repository your Atlassian account can.",
+    });
+    expect(link.label).toBe("Create an API token");
+    expect(`${url.origin}${url.pathname}`).toBe(
+      "https://id.atlassian.com/manage-profile/security/api-tokens",
+    );
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      autofillToken: "",
+      appId: "bitbucket",
+      expiryDays: "30",
+      selectedScopes: JSON.stringify([
+        "read:user:bitbucket",
+        "read:workspace:bitbucket",
+        "read:repository:bitbucket",
+        "write:repository:bitbucket",
+        "admin:repository:bitbucket",
+        "read:pullrequest:bitbucket",
+        "write:pullrequest:bitbucket",
+        "read:pipeline:bitbucket",
+        "write:pipeline:bitbucket",
+      ]),
+    });
   });
 
   it("keeps every masked field as a stored secret and offers a reference only where typed so", () => {

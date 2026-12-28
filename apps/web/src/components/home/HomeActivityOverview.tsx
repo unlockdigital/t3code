@@ -26,7 +26,7 @@ import {
   scopeThreadRef,
 } from "@t3tools/client-runtime/environment";
 import {
-  useThreadShells,
+  useQuietThreadShells,
   useProjects,
   useProject,
   useAllEnvironmentShellsBootstrapped,
@@ -78,7 +78,7 @@ const STATUS_COLOR: Record<HomeActivityKind, string> = {
 };
 
 export function HomeActivity() {
-  const threads = useDeferredValue(useThreadShells());
+  const threads = useDeferredValue(useQuietThreadShells());
   const projects = useProjects();
   const { environments } = useEnvironments();
   const providers = useEnvironmentProviders();
@@ -110,7 +110,7 @@ export function HomeActivityOverview({
   menu,
   children,
 }: {
-  readonly threads: ReturnType<typeof useThreadShells>;
+  readonly threads: ReturnType<typeof useQuietThreadShells>;
   readonly projects: ReturnType<typeof useProjects>;
   readonly environments: readonly {
     readonly environmentId: string;
