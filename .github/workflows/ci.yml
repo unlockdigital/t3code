@@ -17,8 +17,8 @@ concurrency:
 
 jobs:
   # Skips jobs a pull request cannot affect: a web change does not run the
-  # server shards, a server change does not run the mobile tests, and the macOS
-  # lint (~6.7x a Linux minute) runs only for native mobile sources.
+  # server shards, a server change does not run the mobile tests, and native
+  # lint runs only for native mobile sources.
   # .github/scripts/ci-changes.cjs maps changed files to workspace packages and
   # their dependents. Pushes to main still run every Linux job. Detection fails
   # open: if the diff cannot be resolved, everything runs.
@@ -675,9 +675,9 @@ jobs:
     name: Mobile Native Static Analysis
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.mobile_native != 'false' }}
-    # Homebrew provides macOS bottles for the Kotlin linters' JDKs on Apple Silicon.
-    runs-on: ${{ github.repository == 'pingdotgg/t3code' && 'blacksmith-6vcpu-macos-27' || 'macos-26' }}
-    # Installing the native lint tools can consume the full ten minutes on hosted macOS.
+    # Forks can run all three linters on Linux without waiting for hosted macOS capacity.
+    runs-on: ${{ github.repository == 'pingdotgg/t3code' && 'blacksmith-6vcpu-macos-27' || 'ubuntu-24.04' }}
+    # Installing the native lint tools can consume the full ten minutes on hosted runners.
     timeout-minutes: ${{ github.repository == 'pingdotgg/t3code' && 10 || 20 }}
     steps:
       - name: Checkout
@@ -697,11 +697,21 @@ jobs:
             args:
               - --filter=@t3tools/scripts...
 
+      - name: Expose Homebrew and the Swift toolchain on Linux
+        if: runner.os == 'Linux'
+        run: |
+          echo /home/linuxbrew/.linuxbrew/bin >> "$GITHUB_PATH"
+          swift_resources="$(swiftc -print-target-info | jq -er '.paths.runtimeResourcePath')"
+          echo "LINUX_SOURCEKIT_LIB_PATH=$(dirname "$swift_resources")" >> "$GITHUB_ENV"
+
       - name: Install mobile native static analysis tools
         run: brew bundle install --file apps/mobile/Brewfile
 
       - name: Lint mobile native sources
-        run: vp run lint:mobile
+        run: |
+          # The local lint script permits a missing SwiftLint. CI requires it.
+          swiftlint version
+          vp run lint:mobile
 
   release_smoke:
     permissions:
@@ -760,7 +770,7 @@ jobs:
           echo "$RESULTS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
           # A job may skip only when `changes` said every gate it represents was
           # not needed. Gates are keyed by job name, except merged Build and the
-          # macOS lint.
+          # native mobile lint.
           echo "$RESULTS" | jq -e '.changes.outputs as $gates
             | {build: ["build", "desktop_launch"], mobile_native_static_analysis: ["mobile_native"]} as $renamed
             | all(to_entries[];
