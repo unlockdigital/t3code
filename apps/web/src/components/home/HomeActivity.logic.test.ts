@@ -50,6 +50,50 @@ const limited = () => {
   };
 };
 describe("Home activity", () => {
+  it("keeps sidebar pins above activity in pin order across environments and restores unpinned rows", () => {
+    const read = { ...completed(), lastVisitedAt: now, pinnedAt: start, pinOrderKey: "a" };
+    const remote = {
+      ...running(),
+      environmentId: EnvironmentId.make("remote"),
+      pinnedAt: now,
+      pinOrderKey: "b",
+    };
+    const question = { ...root(), id: ThreadId.make("question"), hasPendingUserInput: true };
+    const rows = buildHomeActivity([remote, question, read], now);
+    expect(rows.map((row) => [row.thread.environmentId, row.section, row.kind])).toEqual([
+      [read.environmentId, "pinned", "done"],
+      [remote.environmentId, "pinned", "working"],
+      [question.environmentId, "attention", "attention"],
+    ]);
+    const unpinned = { ...read, pinnedAt: null, pinOrderKey: null };
+    expect(buildHomeActivity([unpinned, remote, question], now).map((row) => row.section)).toEqual([
+      "pinned",
+      "attention",
+      "done",
+    ]);
+  });
+
+  it("places an unread pin on the first page while respecting snooze and archive", () => {
+    const working = Array.from({ length: 24 }, (_, i) => ({
+      ...running(),
+      id: ThreadId.make(`working-${i}`),
+    }));
+    const pin = { ...completed(), pinnedAt: now, pinOrderKey: null };
+    expect(buildHomeActivity([...working, pin], now)[0]).toMatchObject({
+      thread: pin,
+      section: "pinned",
+      kind: "unread",
+      unread: true,
+    });
+    expect(buildHomeActivity([{ ...pin, archivedAt: now }], now)).toEqual([]);
+    expect(
+      buildHomeActivity(
+        [{ ...pin, snoozedAt: now, snoozedUntil: "2026-10-24T12:00:00.000Z" }],
+        now,
+      ),
+    ).toEqual([]);
+  });
+
   it("keeps an old child failure from masking a parent waiting for new agents", () => {
     const parent = {
       ...completed(),

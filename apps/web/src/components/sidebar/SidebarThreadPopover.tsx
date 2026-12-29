@@ -1,3 +1,4 @@
+import { textDirection } from "~/textDirection";
 import { useGT, T } from "gt-react";
 import { useAtomValue } from "@effect/atom-react";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
@@ -39,7 +40,12 @@ export function SidebarProjectBriefButton({ children }: { readonly children: Rea
       onClick={navigation?.open}
       className="group/brief-link flex min-w-0 flex-1 flex-col items-start rounded-sm text-left outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
     >
-      <span className="max-w-full truncate text-foreground/75">{children}</span>
+      <span
+        className="max-w-full truncate text-foreground/75"
+        dir={typeof children === "string" ? textDirection(children) : undefined}
+      >
+        {children}
+      </span>
       <span className="hidden text-xs text-primary group-hover/brief-link:block group-focus-visible/brief-link:block pointer-coarse:block">
         <T>View project brief</T>
       </span>

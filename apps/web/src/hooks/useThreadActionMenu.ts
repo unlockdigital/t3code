@@ -39,7 +39,7 @@ import { copyThreadReference, webThreadChipCopyTarget } from "../lib/copyThreadR
 import { popOutThread } from "../threadPopoutActions";
 import { closeThreadPopout, isThreadPoppedOut, threadPopoutsSupported } from "../threadPopoutStore";
 import { buildThreadRouteParams } from "../threadRoutes";
-import { m } from "../i18n/messages";
+import { mSource as m } from "gt-react";
 import { threadCanStartHandoff } from "@t3tools/client-runtime/state/peerLinks";
 import { openThreadWorkspaceDialog, readCanMoveThreadWorkspace } from "../state/threadWorkspace";
 import { openThreadHandoffDialog, readCanMoveThreads } from "../state/threadHandoff";
@@ -50,7 +50,7 @@ import {
   readEnvironmentServerConfigLoaded,
   readEnvironmentSupportsAutoSettleOptOut,
   readThreadShell,
-  useProjects,
+  readProjects,
 } from "../state/entities";
 import { usePrimaryEnvironmentId } from "../state/environments";
 import { readLocalApi } from "../localApi";
@@ -93,14 +93,8 @@ interface ThreadMenuTarget {
 export function useThreadActionMenu(input?: ThreadMenuTarget) {
   const copyThreadContext = useThreadContextCopy();
   const router = useRouter();
-  const projects = useProjects();
   const primaryEnvironmentId = usePrimaryEnvironmentId();
   const projectGroupingSettings = useClientSettings(selectProjectGroupingSettings);
-  const logicalProjectKeyByPhysicalKey = buildPhysicalToLogicalProjectKeyMap({
-    projects,
-    settings: projectGroupingSettings,
-    primaryEnvironmentId,
-  });
   const {
     settleThread,
     unsettleThread,
@@ -247,7 +241,7 @@ export function useThreadActionMenu(input?: ThreadMenuTarget) {
           return;
         case "popout":
           if (!wasPoppedOut) {
-            popOutThread(threadRef);
+            popOutThread(threadRef, m);
             return;
           }
           closeThreadPopout(threadRef);
@@ -259,11 +253,17 @@ export function useThreadActionMenu(input?: ThreadMenuTarget) {
           });
           return;
         case "project-settings": {
+          const projects = readProjects();
           const project = projects.find(
             (candidate) =>
               candidate.environmentId === thread.environmentId && candidate.id === thread.projectId,
           );
           if (!project) return;
+          const logicalProjectKeyByPhysicalKey = buildPhysicalToLogicalProjectKeyMap({
+            projects,
+            settings: projectGroupingSettings,
+            primaryEnvironmentId,
+          });
           const projectKey =
             logicalProjectKeyByPhysicalKey.get(derivePhysicalProjectKey(project)) ??
             deriveLogicalProjectKeyFromSettings(project, projectGroupingSettings);
@@ -319,12 +319,15 @@ export function useThreadActionMenu(input?: ThreadMenuTarget) {
           return;
         case "regenerate-title": {
           if (isRegeneratingTitle) return;
-          const toast = titleRegenerationToast([
-            await regenerateThreadTitle({
-              environmentId: threadRef.environmentId,
-              input: { threadId: threadRef.threadId },
-            }),
-          ]);
+          const toast = titleRegenerationToast(
+            [
+              await regenerateThreadTitle({
+                environmentId: threadRef.environmentId,
+                input: { threadId: threadRef.threadId },
+              }),
+            ],
+            m,
+          );
           if (toast) toastManager.add(toast);
           return;
         }

@@ -1,4 +1,4 @@
-import { m } from "../../i18n/messages";
+import { mSource as m } from "gt-react-native";
 import { msg } from "gt-react-native";
 import { AuthOrchestrationOperateScope, type ScopedThreadRef } from "@t3tools/contracts";
 import {

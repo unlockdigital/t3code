@@ -18,8 +18,8 @@ import * as Orchestrator from "./Orchestrator.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
 import * as ProviderAdapterRegistry from "./ProviderAdapterRegistry.ts";
 import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
-import { CodexProviderCapabilitiesV2 } from "./Adapters/CodexAdapterV2.ts";
-import * as ProviderReplayHarness from "./testkit/ProviderReplayHarness.ts";
+import { CodexProviderCapabilities } from "./Adapters/CodexAdapterSupport.ts";
+import * as ProviderReplayHarness from "../../testkit/ProviderReplayHarness.ts";
 
 const projectId = ProjectId.make("private-synthetic-project");
 const instanceId = ProviderInstanceId.make("opencode-tinfoil");
@@ -42,10 +42,10 @@ const route = {
 const adapter = {
   instanceId,
   driver: ProviderDriverKind.make("opencode"),
-  getCapabilities: () => Effect.succeed(CodexProviderCapabilitiesV2),
+  getCapabilities: () => Effect.succeed(CodexProviderCapabilities),
   planSelectionTransition: () => Effect.succeed({ type: "apply_on_next_turn" as const }),
   openSession: () => Effect.die("Synthetic routing tests start no provider processes"),
-} satisfies ProviderAdapter.ProviderAdapterV2["Service"];
+} satisfies ProviderAdapter.ProviderAdapter["Service"];
 const database = SqlitePersistence.layerMemory;
 const layerTest = Layer.merge(
   ProjectionStore.layer.pipe(Layer.provide(database)),

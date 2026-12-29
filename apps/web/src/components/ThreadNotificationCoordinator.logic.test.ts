@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vite-plus/test";
 
 import {
   createThreadNotificationGate,
+  shouldNotifyThread,
   isSnoozedForNotification,
   RELEASED_COMPLETION_GRACE_MS,
   type ThreadNotificationObservation,
@@ -165,4 +166,11 @@ describe("isSnoozedForNotification", () => {
   ])("a completion %s is suppressed: %s", (_name, shell, completedAt, now, expected) => {
     expect(isSnoozedForNotification(shell, completedAt, now)).toBe(expected);
   });
+});
+
+it("keeps attention and agent shortcut alerts while silencing routine completions", () => {
+  expect(shouldNotifyThread("input", false, true)).toBe(true);
+  expect(shouldNotifyThread("completion", false, true)).toBe(false);
+  expect(shouldNotifyThread("completion", true, true)).toBe(true);
+  expect(shouldNotifyThread("completion", false, false)).toBe(true);
 });

@@ -4,6 +4,8 @@ import {
   threadRuntimeIsActive,
   type EnvironmentThreadShell,
 } from "@t3tools/client-runtime/state/models";
+import { sortPinnedThreadsByOrderKey } from "@t3tools/client-runtime/state/thread-sort";
+import { adjacentGroupMembers } from "@t3tools/client-runtime/state/thread-groups";
 import { effectiveSnoozed } from "@t3tools/client-runtime/state/thread-settled";
 import { backgroundWorkHoldsCompletion } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 import {
@@ -19,6 +21,7 @@ export interface HomeActivity {
   readonly thread: Thread;
   readonly members: readonly Thread[];
   readonly kind: HomeActivityKind;
+  readonly section: "pinned" | HomeActivityKind;
   readonly unread: boolean;
   readonly label: string;
   readonly startedAt: string | null;
@@ -90,6 +93,7 @@ export function buildHomeActivity(
     groups.set(key, group);
   }
   const rows: HomeActivity[] = [];
+  const pins = new Map<Thread, HomeActivity>();
   for (const [key, { thread, members }] of groups) {
     if (thread.settledOverride === "settled") continue;
     const lastVisitedAt = resolveThreadLastVisitedAt(thread.lastVisitedAt, localVisits[key]);
@@ -110,7 +114,8 @@ export function buildHomeActivity(
         ),
     );
     const working = members.filter(doingWork);
-    if (effectiveSnoozed(thread, { now }) && !attention && working.length === 0) continue;
+    const snoozed = effectiveSnoozed(thread, { now });
+    if (snoozed && !attention && working.length === 0) continue;
     const unread =
       Number.isFinite(Date.parse(thread.latestRun?.completedAt ?? "")) &&
       (!lastVisitedAt || hasUnseenCompletion({ ...thread, lastVisitedAt }));
@@ -175,11 +180,12 @@ export function buildHomeActivity(
         ).length,
       0,
     );
-    rows.push({
+    const row: HomeActivity = {
       key,
       thread,
       members,
       kind,
+      section: thread.pinnedAt != null && !snoozed ? "pinned" : kind,
       unread,
       label,
       startedAt,
@@ -187,13 +193,18 @@ export function buildHomeActivity(
         working.length === 0 ? ((attention ?? thread).latestRun?.completedAt ?? null) : null,
       agentCount: members.length + nativeAgentCount,
       nativeAgentCount,
-    });
+    };
+    if (row.section === "pinned") pins.set(thread, row);
+    else rows.push(row);
   }
   const rank: Record<HomeActivityKind, number> = { attention: 0, working: 1, unread: 2, done: 3 };
-  return rows.sort(
+  rows.sort(
     (a, b) =>
       rank[a.kind] - rank[b.kind] ||
       Date.parse(b.thread.updatedAt) - Date.parse(a.thread.updatedAt) ||
       a.key.localeCompare(b.key),
   );
+  if (pins.size === 0) return rows;
+  const ordered = adjacentGroupMembers(sortPinnedThreadsByOrderKey([...pins.keys()]));
+  return ordered.map((thread) => pins.get(thread)!).concat(rows);
 }

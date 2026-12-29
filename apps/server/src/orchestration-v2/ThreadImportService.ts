@@ -81,11 +81,12 @@ export class ThreadImportService extends Context.Service<
   {
     readonly importThread: <E = never>(
       input: OrchestratorMcpThreadImportInput & {
+        readonly projectId: ProjectId;
         readonly runtimeMode: RuntimeMode;
         readonly interactionMode: ProviderInteractionMode;
         readonly linkOrigin: OrchestrationV2LinkOrigin | undefined;
         /** Prepares the thread's checkout, only when this import creates the thread. */
-        readonly workspace?: Effect.Effect<ImportedWorkspace, E>;
+        readonly workspace?: (threadId: ThreadId) => Effect.Effect<ImportedWorkspace, E>;
       },
     ) => Effect.Effect<OrchestratorMcpThreadImportResult, ThreadImportError | E>;
   }
@@ -136,7 +137,8 @@ const make = Effect.gen(function* () {
           .pipe(Effect.orElseSucceed(() => null));
         let landed = existing;
         if (existing === null) {
-          const workspace = input.workspace === undefined ? undefined : yield* input.workspace;
+          const workspace =
+            input.workspace === undefined ? undefined : yield* input.workspace(threadId);
           const now = yield* DateTime.now;
           const thread: OrchestrationV2AppThread = {
             createdBy: "agent",
@@ -170,8 +172,8 @@ const make = Effect.gen(function* () {
             unsettledAt: null,
             snoozedUntil: null,
             snoozedAt: null,
-            pinnedAt: null,
-            pinOrderKey: null,
+            pinnedAt: input.pin?.pinnedAt ?? null,
+            pinOrderKey: input.pin?.orderKey ?? null,
             activeOrderKey: null,
             lastVisitedAt: null,
             deletedAt: null,

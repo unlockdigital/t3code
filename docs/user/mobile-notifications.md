@@ -8,6 +8,12 @@ Get push alerts, Live Activities, and home-screen widgets on iOS and Android whe
 - Enable **Publish agent activity** in **Settings → Sharing & access** on the host.
 - Enable **Device Notifications** in **Settings → Notifications** on mobile (Android requires Android 7.0+ and Google Play services).
 
+## Choose which threads alert you
+
+Choose an agent shortcut on the host, then turn on **Settings → Sharing & access → Only the selected agent on mobile**. This saves the current shortcut thread for push alerts and Live Activities. To switch threads, change the shortcut and toggle the filter off and on again. You can still open every thread on your phone. The filter applies to all phones receiving activity from that host.
+
+On desktop, **Settings → General → Notifications → Only when a thread needs you** keeps alerts for your agent shortcut and requests for input, approvals, failures and usage limits from any thread. Other completed turns stay quiet.
+
 ## Live updates and widgets
 
 - **Live progress**: Enable **Live Activity Updates** (iOS), **Agent Live Updates** (Android 16+, check **Live Update Settings** if missing), or **Ongoing Agent Activity** (older Android). Finished results stay visible for up to 15 minutes.

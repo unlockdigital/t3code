@@ -1,3 +1,4 @@
+import * as TextGenerationOperations from "@t3tools/provider-core/server/textGenerationOperations";
 import * as Arr from "effect/Array";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
@@ -101,6 +102,21 @@ const layerEnrichmentCompletions = Layer.effectContext(
   }),
 );
 
+const briefGeneration = (
+  generateProjectBrief: TextGeneration.TextGeneration["Service"]["generateProjectBrief"],
+) =>
+  TextGeneration.TextGeneration.of({
+    ...TextGenerationOperations.fromRunner("Test", (request) =>
+      Effect.fail(
+        new TextGenerationError({
+          operation: request.operation,
+          detail: "Only project briefs are enabled",
+        }),
+      ),
+    ),
+    generateProjectBrief,
+  });
+
 const layerTestFor = (
   projectMetadataLayer: Layer.Layer<
     | ProjectFaviconResolver.ProjectFaviconResolver
@@ -162,7 +178,16 @@ it.effect("resolves only the requested active project page in creation order", (
         auto_pull: 0,
       }));
       yield* sql`INSERT INTO projection_projects ${sql.insert(rows)}`;
-      const first = yield* service.listPage({ cursor: 0, limit: 2 });
+      const spans = new Set<string>();
+      const tracer = Tracer.make({
+        span(options) {
+          spans.add(options.name);
+          return new Tracer.NativeSpan(options);
+        },
+      });
+      const first = yield* service
+        .listPage({ cursor: 0, limit: 2 })
+        .pipe(Effect.withTracer(tracer));
       assert.deepEqual(
         first.projects.map((project) => project.id),
         ["page:0", "page:2"],
@@ -178,6 +203,9 @@ it.effect("resolves only the requested active project page in creation order", (
       for (;;) {
         if ((yield* PubSub.take(changes)).workspaceRoot === "/work/page-sentinel") break;
       }
+      // Give any folder sync forked by the page a chance to start.
+      yield* Effect.yieldNow;
+      assert.isFalse(spans.has("WorkspaceFolders.discover"));
       assert.deepEqual(
         new Set(yield* Ref.get(inspected)),
         new Set(["/work/page-0", "/work/page-2", "/work/page-sentinel"]),
@@ -986,18 +1014,14 @@ it.layer(layerTestFor(layerMetadata))("ProjectBriefService", (it) => {
           return yield* briefs.generate(projectId).pipe(Effect.flip);
         }).pipe(
           Effect.provide(ProjectBriefService.layer),
-          Effect.provideService(TextGeneration.TextGeneration, {
-            generateCommitMessage: () => Effect.die("unexpected"),
-            generatePrContent: () => Effect.die("unexpected"),
-            generateBranchName: () => Effect.die("unexpected"),
-            generateThreadTitle: () => Effect.die("unexpected"),
-            generateReviewGuide: () => Effect.die("unexpected"),
-            generateTranscriptionPostProcessing: () => Effect.die("unexpected"),
-            generateProjectBrief: () =>
+          Effect.provideService(
+            TextGeneration.TextGeneration,
+            briefGeneration(() =>
               Ref.update(calls, (n) => n + 1).pipe(
                 Effect.andThen(Effect.die("must not reach model")),
               ),
-          }),
+            ),
+          ),
         );
         assert.equal(yield* Ref.get(calls), 0);
         assert.include(failure.message, "stopped locally");
@@ -1044,14 +1068,9 @@ it.layer(layerTestFor(layerMetadata))("ProjectBriefService", (it) => {
           assert.equal(yield* Ref.get(calls), 1);
         }).pipe(
           Effect.provide(ProjectBriefService.layer),
-          Effect.provideService(TextGeneration.TextGeneration, {
-            generateCommitMessage: () => Effect.die("unexpected"),
-            generatePrContent: () => Effect.die("unexpected"),
-            generateBranchName: () => Effect.die("unexpected"),
-            generateThreadTitle: () => Effect.die("unexpected"),
-            generateReviewGuide: () => Effect.die("unexpected"),
-            generateTranscriptionPostProcessing: () => Effect.die("unexpected"),
-            generateProjectBrief: (input) =>
+          Effect.provideService(
+            TextGeneration.TextGeneration,
+            briefGeneration((input) =>
               Effect.gen(function* () {
                 yield* Ref.update(calls, (count) => count + 1);
                 assert.equal(input.cwd, yield* fs.realPath(root).pipe(Effect.orDie));
@@ -1064,7 +1083,8 @@ it.layer(layerTestFor(layerMetadata))("ProjectBriefService", (it) => {
                   modelSelection: input.modelSelection,
                 };
               }),
-          }),
+            ),
+          ),
         );
       }),
     ).pipe(Effect.provide(Layer.merge(NodeServices.layer, NodeCrypto.layer))),
@@ -1098,24 +1118,17 @@ it.layer(layerTestFor(layerMetadata))("ProjectBriefService", (it) => {
             assert.isTrue(failed._tag === "Failure");
             assert.deepEqual((yield* briefs.get(projectId)).saved, saved);
           });
-          const generation = TextGeneration.TextGeneration.of({
-            generateCommitMessage: () => Effect.die("unexpected"),
-            generatePrContent: () => Effect.die("unexpected"),
-            generateBranchName: () => Effect.die("unexpected"),
-            generateThreadTitle: () => Effect.die("unexpected"),
-            generateReviewGuide: () => Effect.die("unexpected"),
-            generateTranscriptionPostProcessing: () => Effect.die("unexpected"),
-            generateProjectBrief: (input) =>
-              Effect.gen(function* () {
-                const call = yield* Ref.updateAndGet(calls, (count) => count + 1);
-                if (call > 1)
-                  return yield* new TextGenerationError({
-                    operation: "generateProjectBrief",
-                    detail: "fixture failure",
-                  });
-                return { text: "A research workspace.", modelSelection: input.modelSelection };
-              }),
-          });
+          const generation = briefGeneration((input) =>
+            Effect.gen(function* () {
+              const call = yield* Ref.updateAndGet(calls, (count) => count + 1);
+              if (call > 1)
+                return yield* new TextGenerationError({
+                  operation: "generateProjectBrief",
+                  detail: "fixture failure",
+                });
+              return { text: "A research workspace.", modelSelection: input.modelSelection };
+            }),
+          );
           yield* program.pipe(
             Effect.provide(ProjectBriefService.layer),
             Effect.provideService(TextGeneration.TextGeneration, generation),

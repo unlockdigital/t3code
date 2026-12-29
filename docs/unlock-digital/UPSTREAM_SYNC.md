@@ -6,7 +6,7 @@ Use `unlock-digital/main` as the authoritative public source and release-integra
 
 ## Fork and upstream release identity
 
-The upstream base is [pingdotgg/t3code v0.1.16](https://github.com/pingdotgg/t3code/releases/tag/v0.1.16), commit `64fe9a63cd58b36bf61ef950796c1a2f7fcfcbff`. [upstream.json](upstream.json) records this base for update preparation. Identify a fork artifact by `unlockdigital/t3code`, its complete tag, source SHA, and package version. The Unlock Digital preview uses a tag shaped `vX.Y.Z-unlock.N-preview.YYYYMMDD.N`.
+The upstream base is [pingdotgg/t3code v0.1.17](https://github.com/pingdotgg/t3code/releases/tag/v0.1.17), commit `7d83e0cad934e53da313b1e4e410695d9706669d`. [upstream.json](upstream.json) records this base for update preparation. Identify a fork artifact by `unlockdigital/t3code`, its complete tag, source SHA, and package version. The Unlock Digital preview uses a tag shaped `vX.Y.Z-unlock.N-preview.YYYYMMDD.N`.
 
 ## Upstreamed contributions
 

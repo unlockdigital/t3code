@@ -10,20 +10,20 @@ import {
 } from "./providerInstance.ts";
 import {
   ClientSettingsSchema,
-  ClientSettingsPatch,
   ClaudeSettings,
   DEFAULT_SERVER_SETTINGS,
   requiredScopesForProjectMutation,
   resolveIdleCompaction,
   resolveProjectProviderInstanceEnabled,
   resolveProviderInstanceEnabled,
+  resolveReportedProviderEnabled,
   ServerSettings,
   ServerSettingsPatch,
   withIdleCompaction,
 } from "./settings.ts";
 
 const decodeClientSettings = Schema.decodeUnknownSync(ClientSettingsSchema);
-const decodeClientSettingsPatch = Schema.decodeUnknownSync(ClientSettingsPatch);
+
 const encodeClientSettings = Schema.encodeSync(ClientSettingsSchema);
 const decodeServerSettings = Schema.decodeUnknownSync(ServerSettings);
 const encodeProviderInstanceEnvironment = Schema.encodeSync(ProviderInstanceEnvironment);
@@ -287,6 +287,67 @@ describe("ServerSettings project overrides across versions", () => {
   });
 });
 
+describe("resolveReportedProviderEnabled", () => {
+  const instanceId = ProviderInstanceId.make("grok");
+  const projectId = ProjectId.make("project-a");
+  const grok = { driver: ProviderDriverKind.make("grok"), enabled: true };
+  const settings: ServerSettings = {
+    ...DEFAULT_SERVER_SETTINGS,
+    providerInstances: { [instanceId]: grok },
+  };
+  // Older servers omit `availability`.
+  const live = {
+    instanceId,
+    driver: "grok",
+    enabled: true,
+    installed: true,
+    auth: { status: "authenticated" },
+  };
+
+  it("keeps a legacy Grok an older server still runs selectable", () => {
+    expect(resolveReportedProviderEnabled(settings, null, live)).toBe(true);
+    expect(
+      resolveReportedProviderEnabled(settings, null, { ...live, auth: { status: "unknown" } }),
+    ).toBe(true);
+    expect(
+      resolveReportedProviderEnabled(settings, null, {
+        ...live,
+        auth: { status: "unauthenticated" },
+      }),
+    ).toBe(false);
+    expect(
+      resolveReportedProviderEnabled(settings, null, {
+        ...live,
+        installed: false,
+        availability: "unavailable",
+      }),
+    ).toBe(false);
+  });
+
+  it("still honors every off switch for a live legacy Grok", () => {
+    const off = (instance: ServerSettings["providerInstances"][ProviderInstanceId]) =>
+      resolveReportedProviderEnabled(
+        { ...settings, providerInstances: { [instanceId]: instance } },
+        null,
+        live,
+      );
+    expect(off({ ...grok, enabled: false })).toBe(false);
+    expect(off({ driver: grok.driver, config: { enabled: false } })).toBe(false);
+    expect(
+      resolveReportedProviderEnabled(
+        {
+          ...settings,
+          projectSettingsOverrides: {
+            [projectId]: { providerInstances: { [instanceId]: { enabled: false } } },
+          },
+        },
+        projectId,
+        live,
+      ),
+    ).toBe(false);
+  });
+});
+
 describe("resolveProjectProviderInstanceEnabled", () => {
   const projectId = "project-a" as ProjectId;
   const instanceId = ProviderInstanceId.make("codex_work");
@@ -346,7 +407,7 @@ describe("personal agent shortcut", () => {
     expect(decodeClientSettings(encodeClientSettings(settings)).agentShortcut).toEqual(
       agentShortcut,
     );
-    const renamed = decodeClientSettingsPatch({
+    const renamed = decodeClientSettings({
       agentShortcut: { ...agentShortcut, name: "Scout" },
     });
     expect(renamed.agentShortcut).toEqual({ ...agentShortcut, name: "Scout" });
@@ -354,15 +415,15 @@ describe("personal agent shortcut", () => {
 
   it("supports older settings and explicit reset while rejecting incomplete targets", () => {
     expect(decodeClientSettings({}).agentShortcut).toBeNull();
-    expect(decodeClientSettingsPatch({ agentShortcut: null }).agentShortcut).toBeNull();
-    expect(decodeClientSettingsPatch({})).not.toHaveProperty("agentShortcut");
+    expect(decodeClientSettings({ agentShortcut: null }).agentShortcut).toBeNull();
+
     expect(() =>
-      decodeClientSettingsPatch({
+      decodeClientSettings({
         agentShortcut: { name: "Legacy agent", threadId: "thread-one" },
       }),
     ).toThrow();
     expect(() =>
-      decodeClientSettingsPatch({
+      decodeClientSettings({
         agentShortcut: { environmentId: "env-one", threadId: "thread-one", name: " " },
       }),
     ).toThrow();

@@ -16,6 +16,25 @@ const quota = (fields: Record<string, unknown> = {}) => ({
   ...fields,
 });
 
+const offlineCatalog = (resolve: AcpRegistrySupport.AcpRegistryCatalog["Service"]["resolve"]) => {
+  const offline = () =>
+    Effect.fail(
+      new AcpRegistrySupport.AcpRegistryError({
+        reason: "runner_unavailable",
+        detail: "Catalog offline",
+      }),
+    );
+  return AcpRegistrySupport.AcpRegistryCatalog.of({
+    inspect: offline,
+    refreshIndex: () => Effect.succeed(false),
+    invalidateIndex: () => Effect.void,
+    search: offline,
+    prepare: offline,
+    uninstallManagedBinary: offline,
+    resolve,
+  });
+};
+
 describe("Copilot account usage", () => {
   it("keeps request-based quotas separate from AI credits", () => {
     const limits = copilotUsageLimits(
@@ -157,36 +176,23 @@ describe("Copilot account usage", () => {
     }).pipe(
       Effect.provideService(
         AcpRegistrySupport.AcpRegistryCatalog,
-        AcpRegistrySupport.AcpRegistryCatalog.of({
-          inspect: () => Effect.die("unused"),
-          refreshIndex: () => Effect.succeed(false),
-          invalidateIndex: () => Effect.void,
-          search: () => Effect.die("unused"),
-          prepare: () => Effect.die("unused"),
-          uninstallManagedBinary: () => Effect.die("unused"),
-          resolve: () => Effect.die("Disabled and unrelated providers must not resolve Copilot"),
-        }),
+        offlineCatalog(() =>
+          Effect.die("Disabled and unrelated providers must not resolve Copilot"),
+        ),
       ),
     ),
   );
 
   it.effect("keeps resolver failures explicit without exposing their credentials", () =>
     Effect.gen(function* () {
-      const catalog = AcpRegistrySupport.AcpRegistryCatalog.of({
-        inspect: () => Effect.die("unused"),
-        refreshIndex: () => Effect.succeed(false),
-        invalidateIndex: () => Effect.void,
-        search: () => Effect.die("unused"),
-        prepare: () => Effect.die("unused"),
-        uninstallManagedBinary: () => Effect.die("unused"),
-        resolve: () =>
-          Effect.fail(
-            new AcpRegistrySupport.AcpRegistryError({
-              reason: "runner_unavailable",
-              detail: "private credential",
-            }),
-          ),
-      });
+      const catalog = offlineCatalog(() =>
+        Effect.fail(
+          new AcpRegistrySupport.AcpRegistryError({
+            reason: "runner_unavailable",
+            detail: "private credential",
+          }),
+        ),
+      );
       const limits = yield* readCopilotUsageLimits({
         settings: decodeSettings({ agentId: "github-copilot-cli" }),
         cwd: "/test",

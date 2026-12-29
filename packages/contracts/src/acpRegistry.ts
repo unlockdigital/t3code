@@ -47,6 +47,16 @@ export function resolveOfficialAcpRegistryIconUrl(icon: string | null | undefine
   }
 }
 
+export function isCopilotAcpConnection(settings: {
+  readonly source?: string | null;
+  readonly agentId?: string | null;
+  readonly commandPath?: string | null;
+}): boolean {
+  return settings.source === "local"
+    ? /^copilot(?:\.exe|\.cmd)?$/i.test(settings.commandPath?.trim().split(/[\\/]/).pop() ?? "")
+    : settings.agentId?.trim() === "github-copilot-cli";
+}
+
 export const AcpRegistryDistribution = Schema.Literals(["binary", "npx", "uvx"]);
 export type AcpRegistryDistribution = typeof AcpRegistryDistribution.Type;
 

@@ -1,3 +1,4 @@
+import { makeThreadOpenLedger } from "@t3tools/client-runtime/state/thread-search";
 import { describe, expect, it, vi } from "vite-plus/test";
 import {
   createMemoryHistory,
@@ -50,6 +51,7 @@ async function setup() {
     latestRun: { completedAt: string | null };
   } | null>(null);
   const tracker = createThreadVisitTracker({
+    threadOpens: makeThreadOpenLedger(),
     threadShellAtom: () => shell,
     sessionGenerationAtom: () => Atom.make(1),
     viewingAtom: threadRouteViewingAtom(router, ref),

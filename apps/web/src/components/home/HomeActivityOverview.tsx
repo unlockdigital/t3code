@@ -26,7 +26,7 @@ import {
   scopeThreadRef,
 } from "@t3tools/client-runtime/environment";
 import {
-  useThreadShells,
+  useQuietThreadShells,
   useProjects,
   useProject,
   useAllEnvironmentShellsBootstrapped,
@@ -70,6 +70,7 @@ const GROUPS = [
   { kind: "unread", title: msg("Unread"), hint: msg("Completed and waiting for you") },
   { kind: "done", title: msg("Done"), hint: msg("Read and resting") },
 ] as const;
+const SECTIONS = [{ kind: "pinned", title: msg("Pinned"), hint: null }, ...GROUPS] as const;
 const STATUS_COLOR: Record<HomeActivityKind, string> = {
   attention: "text-warning",
   working: "text-info",
@@ -78,7 +79,7 @@ const STATUS_COLOR: Record<HomeActivityKind, string> = {
 };
 
 export function HomeActivity() {
-  const threads = useDeferredValue(useThreadShells());
+  const threads = useDeferredValue(useQuietThreadShells());
   const projects = useProjects();
   const { environments } = useEnvironments();
   const providers = useEnvironmentProviders();
@@ -110,7 +111,7 @@ export function HomeActivityOverview({
   menu,
   children,
 }: {
-  readonly threads: ReturnType<typeof useThreadShells>;
+  readonly threads: ReturnType<typeof useQuietThreadShells>;
   readonly projects: ReturnType<typeof useProjects>;
   readonly environments: readonly {
     readonly environmentId: string;
@@ -247,14 +248,16 @@ export function HomeActivityOverview({
           </EmptyHeader>
         </Empty>
       ) : (
-        GROUPS.map((group) => {
-          const items = visible.filter((row) => row.kind === group.kind);
+        SECTIONS.map((group) => {
+          const items = visible.filter((row) => row.section === group.kind);
           if (items.length === 0) return null;
           return (
             <section key={group.kind} aria-label={messages(group.title)} className="space-y-3">
               <div className="flex items-baseline justify-between gap-3 px-1">
                 <h2 className="text-sm font-semibold">{messages(group.title)}</h2>
-                <span className="text-2xs text-muted-foreground">{messages(group.hint)}</span>
+                {group.hint && (
+                  <span className="text-2xs text-muted-foreground">{messages(group.hint)}</span>
+                )}
               </div>
               <ul className="divide-y divide-border/50 overflow-hidden rounded-xl border border-border/60">
                 {items.map((row) => {
